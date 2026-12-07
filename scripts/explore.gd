@@ -22,6 +22,9 @@ var _dialog_panel: PanelContainer
 var _dialog_title: Label
 var _dialog_text: Label
 var _dialog_open := false
+var _dialog_tween: Tween
+var _active_object := -1
+var _objects_inside: Array[int] = []
 var _gate_popup: Control
 var _briefing: Control
 var _slot_label: Label
@@ -35,6 +38,12 @@ var _question_bubbles: Array[Node2D] = []
 
 func _ready() -> void:
 	biome_id = GameState.current_biome
+	if not GameState.is_biome_unlocked(biome_id):
+		# Pengaman: jangan biarkan scene mangrove terbuka lewat jalan mana pun.
+		GameState.pending_map_toast = "Hutan Mangrove masih terkunci."
+		GameState.current_biome = "hujan"
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/map.tscn")
+		return
 	data = BiomeData.get_biome(biome_id)
 	_build_world()
 	_build_objects()
@@ -267,6 +276,7 @@ func _build_objects() -> void:
 		cs.shape = rs
 		area.add_child(cs)
 		area.body_entered.connect(_on_object_entered.bind(index))
+		area.body_exited.connect(_on_object_exited.bind(index))
 		add_child(area)
 		index += 1
 
@@ -347,39 +357,67 @@ func _build_dialog() -> void:
 	_dialog_panel.position = Vector2(40, 196)
 	_dialog_panel.custom_minimum_size = Vector2(560, 0)
 	_dialog_panel.visible = false
+	_dialog_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(_dialog_panel)
 
 	var v := UI.vbox(6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dialog_panel.add_child(v)
 
 	_dialog_title = UI.label("", 18, Color("bdf2a0"))
 	v.add_child(_dialog_title)
 	_dialog_text = UI.label("", 14, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, 520)
 	v.add_child(_dialog_text)
-	var close := UI.button("Tutup", 14, Vector2(100, 32))
-	close.pressed.connect(_close_dialog)
-	v.add_child(close)
 
 
 func _open_dialog(index: int) -> void:
-	if _dialog_open or _paused:
+	if _paused or _dialog_panel == null:
+		return
+	if index < 0 or index >= data["objects"].size():
 		return
 	var obj: Dictionary = data["objects"][index]
 	_dialog_title.text = String(obj["name"])
 	_dialog_text.text = String(obj["text"])
-	_dialog_panel.visible = true
+	_active_object = index
 	_dialog_open = true
-	_player.control_mode = BinarPlayer.ControlMode.LOCKED
-	if index < _question_bubbles.size():
-		_question_bubbles[index].visible = false
+	_refresh_bubbles()
 	_hide_hint()
+
+	var already_shown := _dialog_panel.visible and _dialog_panel.modulate.a > 0.5
+	if _dialog_tween != null and _dialog_tween.is_valid():
+		_dialog_tween.kill()
+	if already_shown:
+		_dialog_panel.modulate.a = 1.0
+		return
+	_dialog_panel.visible = true
+	_dialog_panel.modulate.a = 0.0
+	_dialog_tween = create_tween()
+	_dialog_tween.tween_property(_dialog_panel, "modulate:a", 1.0, 0.16)
 
 
 func _close_dialog() -> void:
-	_dialog_panel.visible = false
+	_active_object = -1
 	_dialog_open = false
-	if not _paused:
-		_player.control_mode = BinarPlayer.ControlMode.PLAYER
+	_refresh_bubbles()
+	if _dialog_panel == null or not _dialog_panel.visible:
+		return
+	if _dialog_tween != null and _dialog_tween.is_valid():
+		_dialog_tween.kill()
+	_dialog_tween = create_tween()
+	_dialog_tween.tween_property(_dialog_panel, "modulate:a", 0.0, 0.14)
+	_dialog_tween.tween_callback(_hide_dialog_panel)
+
+
+func _hide_dialog_panel() -> void:
+	if _dialog_open:
+		return
+	_dialog_panel.visible = false
+	_dialog_panel.modulate.a = 1.0
+
+
+func _refresh_bubbles() -> void:
+	for i in _question_bubbles.size():
+		_question_bubbles[i].visible = i != _active_object
 
 
 func _hide_hint() -> void:
@@ -391,8 +429,23 @@ func _hide_hint() -> void:
 
 
 func _on_object_entered(body: Node2D, index: int) -> void:
-	if body == _player:
-		_open_dialog(index)
+	if body != _player:
+		return
+	_objects_inside.erase(index)
+	_objects_inside.append(index)
+	_open_dialog(index)
+
+
+func _on_object_exited(body: Node2D, index: int) -> void:
+	if body != _player:
+		return
+	_objects_inside.erase(index)
+	if _active_object != index:
+		return
+	if not _objects_inside.is_empty():
+		_open_dialog(_objects_inside.back())
+	else:
+		_close_dialog()
 
 
 func _on_gate_entered(body: Node2D) -> void:
@@ -649,8 +702,7 @@ func _close_popup(a: CanvasItem, b: CanvasItem) -> void:
 
 func _set_paused(paused: bool) -> void:
 	if paused and (
-		_dialog_open
-		or (_gate_popup != null and is_instance_valid(_gate_popup))
+		(_gate_popup != null and is_instance_valid(_gate_popup))
 		or (_briefing != null and is_instance_valid(_briefing))
 	):
 		return
