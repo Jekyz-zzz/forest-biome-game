@@ -224,7 +224,7 @@ func _on_zone_pressed(biome_id: String) -> void:
 	var v := UI.vbox(14)
 	box.add_child(v)
 	v.add_child(UI.label(
-		"Masuk ke Hutan %s?" % biome["name"],
+		"Masuk ke %s?" % biome["name"],
 		18, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 360
 	))
 
@@ -248,11 +248,14 @@ func _show_locked_popup(biome_id: String) -> void:
 	var v := UI.vbox(14)
 	box.add_child(v)
 	v.add_child(UI.label(
-		"Hutan %s masih terkunci." % biome["name"],
+		"%s masih terkunci." % biome["name"],
 		18, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 360
 	))
+	var reason := "Selesaikan Hutan Hujan dan Hutan Sabana dulu, ya."
+	if biome_id == "mangrove":
+		reason = "Hutan ini belum bisa dibuka. Nantikan pembaruannya, ya."
 	v.add_child(UI.label(
-		"Selesaikan Hutan Hujan dan Hutan Sabana dulu, ya.",
+		reason,
 		14, Color("ffe9a8"), HORIZONTAL_ALIGNMENT_CENTER, 350
 	))
 
@@ -264,6 +267,9 @@ func _show_locked_popup(biome_id: String) -> void:
 func _enter_biome(biome_id: String, dim: CanvasItem, box: CanvasItem) -> void:
 	dim.queue_free()
 	box.queue_free()
+	if not GameState.is_biome_unlocked(biome_id):
+		_show_locked_popup(biome_id)
+		return
 	GameState.current_biome = biome_id
 	GameState.change_scene("res://scenes/explore.tscn")
 

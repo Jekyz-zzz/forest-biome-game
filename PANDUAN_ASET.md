@@ -68,9 +68,10 @@ Catatan:
 
 Catatan:
 
-- **Mangrove terkunci otomatis** sampai Hutan Hujan dan Hutan Sabana selesai
-  (`GameState.is_biome_unlocked()`). Properti `Locked` hanya untuk pratinjau
-  editor.
+- **Mangrove dikunci keras** dan tidak bisa dibuka sama sekali. Kuncinya ada di
+  `scripts/game_state.gd` (`MANGROVE_ALWAYS_LOCKED = true`). Ubah ke `false`
+  kalau konten mangrove sudah siap dirilis. Selain lewat peta, `explore.gd`
+  juga menolak membuka scene mangrove secara langsung.
 - Ikon gembok ada di node `LockOverlay/LockIcon`.
 
 ## 4. Penjelajahan (`scenes/explore.tscn`)
@@ -95,6 +96,9 @@ Catatan:
 
 - Objek dialog (3 per biome) dibuat dari data di `scripts/biome_data.gd`; posisi
   x-nya diatur lewat `GameState`/`biome_data` dan area dialog.
+- Popup info muncul otomatis saat pemain masuk area objek, dan hilang sendiri
+  saat pemain keluar area. Tidak ada tombol "Tutup"; pemain tetap bebas
+  berjalan. Masuk lagi ke area yang sama akan memunculkan popup kembali.
 - Panjang level dan posisi gerbang ada di konstanta `scripts/explore.gd`
   (`GATE_X`, panjang tanah). Kursor/tombol HUD tetap di layar.
 

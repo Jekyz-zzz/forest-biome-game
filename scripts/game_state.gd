@@ -349,13 +349,20 @@ func is_biome_completed(biome_id: String) -> bool:
 	return bool(p["saved"]) and bool(p["quiz_done"])
 
 
-## Bioma pembuka. Mangrove baru terbuka setelah dua hutan ini selesai.
+## Bioma yang selalu terbuka sejak awal.
 const STARTER_BIOMES: Array[String] = ["hujan", "sabana"]
+
+## Kunci keras Hutan Mangrove. Selama true, mangrove TIDAK AKAN PERNAH
+## terbuka, walaupun Hutan Hujan dan Hutan Sabana sudah selesai.
+## Ubah ke false kalau konten mangrove sudah siap dirilis.
+const MANGROVE_ALWAYS_LOCKED := true
 
 
 func is_biome_unlocked(biome_id: String) -> bool:
 	if biome_id in STARTER_BIOMES:
 		return true
+	if biome_id == "mangrove" and MANGROVE_ALWAYS_LOCKED:
+		return false
 	return is_biome_completed("hujan") and is_biome_completed("sabana")
 
 
