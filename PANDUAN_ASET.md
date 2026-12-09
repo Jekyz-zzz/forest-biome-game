@@ -76,10 +76,11 @@ Catatan:
 - **Dua keadaan peta:** awalnya gersang (`island_tandus.png`). Peta baru mulai
   menghijau (`island_hijau.png`) setelah pemain membeli **bibit dan pupuk**,
   lalu bertahap makin hijau sesuai kesuburan.
-- **Pohon rusak berganti bertahap:** setiap bibit yang dibeli menggantikan satu
-  slot pohon mati pada biome yang sesuai (`SlotsHujan` untuk meranti,
-  `SlotsSabana` untuk akasia, `SlotsMangrove` untuk bakau). Slot yang belum
-  terisi tetap menampilkan pohon mati.
+- **Satu jenis bibit untuk semua area:** tekstur pohon hidup diatur lewat
+  `Tree Textures` pada node **Map** (satu set, tidak lagi per jenis pohon).
+  Setiap bibit menggantikan satu pohon mati dan diisi bergiliran ke
+  `SlotsHujan`, `SlotsSabana`, lalu `SlotsMangrove`, supaya ketiga area tumbuh
+  bersamaan. Slot yang belum terisi tetap menampilkan pohon mati.
 - Tombol zona hutan membesar/miring saat hover dan mengecil saat diklik.
   Mangrove yang terkunci bergetar saat diklik sebagai isyarat tidak bisa masuk.
 
@@ -168,6 +169,21 @@ konstanta `TOTAL_TRASH` di `scripts/minigame_trash.gd`.
 | `quiz.tscn` | `Background/Base`, `Background/Rays/Ray1..5`, `Background/Leaves/Leaf1..10`, `Background/Shade`. Warna di-tint sesuai biome. |
 | `shop.tscn` | `Background/Base`, `Background/Shelves/Shelf1..4`, `Background/Leaves/Leaf1..9`, `Background/Glow`. |
 | `results.tscn` | `Background`, `ConfettiLeaf` (prototipe konfeti; diduplikasi saat hasil tampil). |
+
+### Toko (`scripts/shop.gd`)
+
+Toko sekarang **satu halaman** dengan tiga item:
+
+| Item | Harga | Efek | Minimal | Maksimal |
+| --- | --- | --- | --- | --- |
+| Bibit Pohon | 40 koin | Menanam 1 pohon, kesuburan +1 | 1 | 24 |
+| Pupuk Kompos | 60 koin | Kesuburan +1 | 1 | 4 |
+| Super Pupuk | 110 koin | Kesuburan +3 | 1 | 2 |
+
+Batas pembelian ada di `GameState.PURCHASE_LIMITS`. Tombol berubah jadi
+**Maks** dan nonaktif saat batas item tercapai. Progres tampil di tiap baris
+(mis. `Dibeli 3/24`). Peta baru menghijau setelah pemain membeli **bibit dan
+pupuk**. Semua area memakai satu jenis bibit yang sama.
 
 ## 9. Font
 

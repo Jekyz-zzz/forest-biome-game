@@ -1,67 +1,36 @@
 extends Control
-## Toko hutan: beli tanaman/pupuk, dapat kartu power-up acak,
-## lalu pasang satu kartu ke slot. Koin kurang -> goyang + pesan.
+## Toko hutan satu halaman: 1 jenis bibit + 2 pupuk dengan kekuatan berbeda.
+## Setiap item punya batas minimal dan maksimal pembelian. Beli -> dapat
+## kartu power-up acak. Koin kurang / batas penuh -> pesan + getar.
 
 const ITEMS := [
 	{
-		"tab": "tanaman",
 		"id": "meranti",
-		"name": "Bibit Meranti",
+		"name": "Bibit Pohon",
 		"price": 40,
-		"desc": "Pohon raksasa rimba.",
+		"desc": "Satu bibit untuk semua area hutan.",
 		"color": Color("66bb6a"),
 	},
 	{
-		"tab": "tanaman",
-		"id": "akasia",
-		"name": "Bibit Akasia",
-		"price": 40,
-		"desc": "Peneduh padang sabana.",
-		"color": Color("c9b458"),
-	},
-	{
-		"tab": "tanaman",
-		"id": "bakau",
-		"name": "Bibit Bakau",
-		"price": 45,
-		"desc": "Penjaga pantai dari abrasi.",
-		"color": Color("4db6ac"),
-	},
-	{
-		"tab": "pupuk",
 		"id": "kompos",
 		"name": "Pupuk Kompos",
 		"price": 60,
-		"desc": "Menyuburkan tanah hutan.",
+		"desc": "Kesuburan +1. Perawatan ringan.",
 		"color": Color("8d6e63"),
 	},
 	{
-		"tab": "pupuk",
-		"id": "kandang",
-		"name": "Pupuk Kandang",
-		"price": 60,
-		"desc": "Nutrisi alami untuk tunas.",
-		"color": Color("a1887f"),
-	},
-	{
-		"tab": "pupuk",
 		"id": "super",
 		"name": "Super Pupuk",
 		"price": 110,
-		"desc": "Pupuk istimewa, hasil melimpah.",
+		"desc": "Kesuburan +3. Pemulihan cepat.",
 		"color": Color("7ed957"),
 	},
 ]
 
-## Posisi atas baris tab (di bawah judul "Toko Hutan").
-const TABS_Y := 46.0
-
-var _tab := "tanaman"
 var _coin_label: Label
 var _items_box: VBoxContainer
 var _cards_box: VBoxContainer
 var _equipped_label: Label
-var _tab_buttons: Dictionary = {}
 var _toast_label: Label
 var _toast_tween: Tween
 
@@ -69,12 +38,10 @@ var _toast_tween: Tween
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_topbar()
-	_build_tabs()
 	_build_panels()
 	_build_toast()
 
 	GameState.coins_changed.connect(_on_coins_changed)
-	_refresh_tabs()
 	_refresh_items()
 	_refresh_cards()
 
@@ -110,43 +77,6 @@ func _on_coins_changed(total: int) -> void:
 
 func _on_back() -> void:
 	GameState.change_scene("res://scenes/map.tscn")
-
-
-# ------------------------------------------------------------------- tab --
-
-func _build_tabs() -> void:
-	# Tab di tengah, di bawah judul: tidak berdempet dengan tombol Kembali
-	# (Kembali di kiri atas, tab mulai x~200) dan berakhir di atas panel (y=88).
-	var row := UI.hbox(8)
-	add_child(row)
-
-	for tab_id in ["tanaman", "pupuk"]:
-		var b := UI.button(tab_id.capitalize(), 14, Vector2(110, 30))
-		b.pressed.connect(_on_tab_pressed.bind(tab_id))
-		row.add_child(b)
-		_tab_buttons[tab_id] = b
-
-	row.reset_size()
-	row.position = Vector2(roundf((640.0 - row.size.x) / 2.0), TABS_Y)
-
-
-func _on_tab_pressed(tab_id: String) -> void:
-	_tab = tab_id
-	_refresh_tabs()
-	_refresh_items()
-
-
-func _refresh_tabs() -> void:
-	for tab_id in _tab_buttons:
-		var b: Button = _tab_buttons[tab_id]
-		var active: bool = String(tab_id) == _tab
-		# Warna dari theme (ui_theme.tres); tab aktif = gaya hover + border emas.
-		b.remove_theme_stylebox_override("normal")
-		if active:
-			var sb := b.get_theme_stylebox("hover").duplicate() as StyleBox
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).border_color = UI.GOLD
-			b.add_theme_stylebox_override("normal", sb)
 
 
 # ---------------------------------------------------------------- panel --
@@ -211,12 +141,22 @@ func _refresh_items() -> void:
 		child.queue_free()
 
 	for item in ITEMS:
-		if String(item["tab"]) != _tab:
-			continue
 		_items_box.add_child(_make_item_row(item))
+
+	var note := UI.label(
+		"Peta menghijau setelah beli bibit + pupuk.",
+		9, Color(0.85, 0.9, 0.82, 0.7), HORIZONTAL_ALIGNMENT_CENTER
+	)
+	_items_box.add_child(note)
 
 
 func _make_item_row(item: Dictionary) -> Control:
+	var item_id := String(item["id"])
+	var bought := GameState.purchase_count(item_id)
+	var min_count := GameState.purchase_min(item_id)
+	var max_count := GameState.purchase_max(item_id)
+	var full := bought >= max_count
+
 	var row := UI.hbox(8)
 
 	var chip := ColorRect.new()
@@ -231,6 +171,10 @@ func _make_item_row(item: Dictionary) -> Control:
 		String(item["desc"]), 10, Color(0.85, 0.9, 0.82, 0.8),
 		HORIZONTAL_ALIGNMENT_LEFT, 190
 	))
+	info.add_child(UI.label(
+		"Dibeli %d/%d  |  min %d" % [bought, max_count, min_count],
+		9, UI.GOLD if full else Color(0.85, 0.9, 0.82, 0.7)
+	))
 	row.add_child(info)
 
 	var right := UI.vbox(2)
@@ -240,7 +184,8 @@ func _make_item_row(item: Dictionary) -> Control:
 	)
 	price.custom_minimum_size = Vector2(66, 0)
 	right.add_child(price)
-	var buy := UI.button("Beli", 12, Vector2(66, 24))
+	var buy := UI.button("Maks" if full else "Beli", 12, Vector2(66, 24))
+	buy.disabled = full
 	buy.pressed.connect(_on_buy.bind(item))
 	right.add_child(buy)
 	row.add_child(right)
@@ -249,15 +194,29 @@ func _make_item_row(item: Dictionary) -> Control:
 
 
 func _on_buy(item: Dictionary) -> void:
+	var item_id := String(item["id"])
+	var max_count := GameState.purchase_max(item_id)
+	if not GameState.can_purchase(item_id, 1):
+		_show_toast("Batas %s sudah penuh (%d/%d)." % [
+			String(item["name"]), GameState.purchase_count(item_id), max_count,
+		])
+		_refresh_items()
+		return
+
 	var price := int(item["price"])
 	if not GameState.spend_coins(price):
 		_show_toast("Koin belum cukup. Selamatkan hutan dulu, ya!")
 		_shake_coins()
 		return
 
-	# Catat bibit/pupuk supaya peta makin hijau.
-	GameState.record_purchase(String(item.get("id", "")))
+	# Catat bibit/pupuk supaya peta makin hijau. Kalau gagal, kembalikan koin.
+	if not GameState.record_purchase(item_id):
+		GameState.add_coins(price)
+		_show_toast("Batas pembelian sudah penuh.")
+		_refresh_items()
+		return
 
+	_refresh_items()
 	var card_id := GameState.random_card_id()
 	GameState.add_card(card_id)
 	_refresh_cards()
@@ -289,7 +248,7 @@ func _refresh_cards() -> void:
 
 	if not owned_any:
 		_cards_box.add_child(UI.label(
-			"Belum ada kartu. Beli tanaman atau pupuk untuk mendapatkannya.",
+			"Belum ada kartu. Beli bibit atau pupuk untuk mendapatkannya.",
 			11, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 190
 		))
 

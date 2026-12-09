@@ -71,8 +71,21 @@ var biome_progress: Dictionary = {}
 var current_biome := "hujan"
 var last_run: Dictionary = {}
 
-## Jumlah bibit yang sudah ditanam per jenis (dari pembelian di toko).
-var planted: Dictionary = {"meranti": 0, "akasia": 0, "bakau": 0}
+## Satu jenis bibit dipakai untuk semua area peta.
+const SEED_ID := "meranti"
+const FERTILIZER_IDS: Array[String] = ["kompos", "super"]
+
+## Batas pembelian per item toko:
+## "min" = jumlah minimal sekali beli, "max" = total maksimal yang boleh dibeli.
+const PURCHASE_LIMITS := {
+	"meranti": {"min": 1, "max": 24},
+	"kompos": {"min": 1, "max": 4},
+	"super": {"min": 1, "max": 2},
+}
+
+## Jumlah pembelian tiap item. Ini sumber data untuk batas toko sekaligus
+## pertumbuhan peta.
+var purchase_counts: Dictionary = {"meranti": 0, "kompos": 0, "super": 0}
 ## Jumlah pupuk yang sudah dibeli. Peta baru mulai menghijau setelah pemain
 ## membeli bibit DAN pupuk, bukan salah satunya.
 var fertilizer_used := 0
@@ -83,15 +96,12 @@ var fertility := 0
 ## sampai pemain membeli bibit DAN pupuk. Ubah angkanya kalau perlu.
 const MAP_STAGE_THRESHOLDS: Array[int] = [0, 3, 6, 10]
 
-## Efek tiap item toko: "plant" = jenis pohon yang ditanam (boleh kosong),
+## Efek tiap item toko: "seed" = menambah bibit peta,
 ## "fertility" = tambahan kesuburan.
 const PURCHASE_EFFECTS := {
-	"meranti": {"plant": "meranti", "fertility": 1},
-	"akasia": {"plant": "akasia", "fertility": 1},
-	"bakau": {"plant": "bakau", "fertility": 1},
-	"kompos": {"plant": "", "fertility": 1},
-	"kandang": {"plant": "", "fertility": 1},
-	"super": {"plant": "", "fertility": 2},
+	"meranti": {"seed": true, "fertility": 1},
+	"kompos": {"seed": false, "fertility": 1},
+	"super": {"seed": false, "fertility": 3},
 }
 
 ## Notifikasi kecil yang ditampilkan peta saat kembali dari bioma.
@@ -280,7 +290,7 @@ func save_game() -> void:
 		"owned_cards": owned_cards,
 		"settings": settings,
 		"biome_progress": biome_progress,
-		"planted": planted,
+		"purchase_counts": purchase_counts,
 		"fertilizer_used": fertilizer_used,
 		"fertility": fertility,
 	}
@@ -323,20 +333,30 @@ func load_game() -> void:
 			"quiz_best": float(p.get("quiz_best", 0.0)),
 		}
 
-	## Save lama tanpa data tanam tetap aman: default 0.
-	var loaded_planted: Variant = data.get("planted", {})
-	for tree_id in planted:
-		var count := 0
-		if typeof(loaded_planted) == TYPE_DICTIONARY:
-			count = int(loaded_planted.get(tree_id, 0))
-		planted[tree_id] = maxi(count, 0)
-	fertility = maxi(int(data.get("fertility", 0)), 0)
-	## Save lama belum punya data pupuk. Perkirakan dari selisih kesuburan
-	## dan jumlah bibit supaya peta tidak tiba-tiba kembali gersang.
-	if data.has("fertilizer_used"):
-		fertilizer_used = maxi(int(data.get("fertilizer_used", 0)), 0)
+	## Hitungan pembelian menjadi sumber data batas toko dan pertumbuhan peta.
+	if data.has("purchase_counts"):
+		var loaded_counts: Dictionary = data.get("purchase_counts", {})
+		for item_id in purchase_counts:
+			purchase_counts[item_id] = clampi(
+				int(loaded_counts.get(item_id, 0)),
+				0,
+				purchase_max(String(item_id))
+			)
 	else:
-		fertilizer_used = maxi(fertility - total_planted(), 0)
+		## Save lama: jumlahkan bibit lama (meranti/akasia/bakau) jadi satu jenis.
+		var loaded_planted: Variant = data.get("planted", {})
+		var old_seeds := 0
+		if typeof(loaded_planted) == TYPE_DICTIONARY:
+			for tree_id in loaded_planted:
+				old_seeds += maxi(int(loaded_planted[tree_id]), 0)
+		purchase_counts["meranti"] = mini(old_seeds, purchase_max("meranti"))
+		## Jenis pupuk lama tidak tercatat; bagi ke kompos lalu super.
+		var old_fertilizer := maxi(int(data.get("fertilizer_used", 0)), 0)
+		var kompos_count := mini(old_fertilizer, purchase_max("kompos"))
+		var super_count := mini(old_fertilizer - kompos_count, purchase_max("super"))
+		purchase_counts["kompos"] = kompos_count
+		purchase_counts["super"] = super_count
+	recompute_growth_totals()
 
 
 # ---------------------------------------------------------------- progres --
@@ -417,32 +437,67 @@ func spend_coins(amount: int) -> bool:
 
 # ----------------------------------------------------------------- tanam --
 
-## Catat pembelian item toko (bibit/pupuk) supaya peta makin hijau.
-func record_purchase(item_id: String) -> void:
+## Jumlah pembelian item tertentu (dibatasi 0..maks).
+func purchase_count(item_id: String) -> int:
+	return maxi(int(purchase_counts.get(item_id, 0)), 0)
+
+
+func purchase_limit(item_id: String) -> Dictionary:
+	return PURCHASE_LIMITS.get(item_id, {"min": 1, "max": 0})
+
+
+func purchase_min(item_id: String) -> int:
+	return maxi(int(purchase_limit(item_id).get("min", 1)), 1)
+
+
+func purchase_max(item_id: String) -> int:
+	return maxi(int(purchase_limit(item_id).get("max", 0)), 0)
+
+
+## Apakah item masih boleh dibeli sebanyak `quantity`?
+func can_purchase(item_id: String, quantity := 1) -> bool:
+	if not PURCHASE_EFFECTS.has(item_id):
+		return false
+	var qty := maxi(quantity, 0)
+	if qty < purchase_min(item_id):
+		return false
+	return purchase_count(item_id) + qty <= purchase_max(item_id)
+
+
+## Jumlah bibit yang sudah dibeli (satu jenis untuk semua area peta).
+func seed_count() -> int:
+	return purchase_count(SEED_ID)
+
+
+## Hitung ulang total pupuk + kesuburan dari jumlah pembelian.
+func recompute_growth_totals() -> void:
+	fertilizer_used = 0
+	fertility = 0
+	for item_id in purchase_counts:
+		var count := purchase_count(String(item_id))
+		if String(item_id) in FERTILIZER_IDS:
+			fertilizer_used += count
+		var effect: Dictionary = PURCHASE_EFFECTS.get(String(item_id), {})
+		fertility += count * int(effect.get("fertility", 0))
+
+
+## Catat pembelian item toko. Mengembalikan false kalau batas pembelian sudah
+## tercapai, supaya koin tidak terlanjur terpakai.
+func record_purchase(item_id: String) -> bool:
 	if not PURCHASE_EFFECTS.has(item_id):
 		push_warning("record_purchase: item tidak dikenal '%s'" % item_id)
-		return
-	var effect: Dictionary = PURCHASE_EFFECTS[item_id]
-	var plant_id := String(effect.get("plant", ""))
-	if plant_id != "":
-		planted[plant_id] = int(planted.get(plant_id, 0)) + 1
-	elif int(effect.get("fertility", 0)) > 0:
-		fertilizer_used += 1
-	fertility += int(effect.get("fertility", 0))
+		return false
+	if not can_purchase(item_id, 1):
+		return false
+	purchase_counts[item_id] = purchase_count(item_id) + 1
+	recompute_growth_totals()
 	save_game()
-
-
-## Jumlah semua bibit pohon yang sudah dibeli.
-func total_planted() -> int:
-	var total := 0
-	for tree_id in planted:
-		total += maxi(int(planted[tree_id]), 0)
-	return total
+	return true
 
 
 ## Peta baru menghijau kalau pemain sudah membeli bibit DAN pupuk.
 func map_has_greened() -> bool:
-	return total_planted() > 0 and fertilizer_used > 0
+	return seed_count() > 0 and fertilizer_used > 0
 
 
 ## Tahap kehijauan peta (0-3).

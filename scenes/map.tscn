@@ -17,7 +17,6 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/map/trees/tree_dead.png" id="15_dead"]
 [ext_resource type="Texture2D" path="res://assets/sprites/map/trees/tree_meranti_1.png" id="16_mer1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/map/trees/tree_meranti_2.png" id="17_mer2"]
-[ext_resource type="Texture2D" path="res://assets/sprites/map/trees/tree_akasia.png" id="18_akasia"]
 [ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_shop.png" id="19_shop"]
 
 [node name="Map" type="Control" unique_id=241138395]
@@ -30,9 +29,7 @@ grow_vertical = 2
 script = ExtResource("1_map")
 background = ExtResource("4_mapbg")
 dead_tree_texture = ExtResource("15_dead")
-meranti_textures = Array[Texture2D]([ExtResource("16_mer1"), ExtResource("17_mer2")])
-akasia_textures = Array[Texture2D]([ExtResource("18_akasia")])
-bakau_textures = Array[Texture2D]([ExtResource("16_mer1"), ExtResource("17_mer2")])
+tree_textures = Array[Texture2D]([ExtResource("16_mer1"), ExtResource("17_mer2")])
 
 [node name="BackgroundArt" type="TextureRect" parent="." unique_id=57256206]
 texture_filter = 1
@@ -214,49 +211,41 @@ y_sort_enabled = true
 texture_filter = 1
 position = Vector2(128, 164)
 script = ExtResource("10_slot")
-tree_type = "akasia"
 
 [node name="Slot2" type="Marker2D" parent="MapDecor/SlotsSabana" unique_id=936309285]
 texture_filter = 1
 position = Vector2(160, 160)
 script = ExtResource("10_slot")
-tree_type = "akasia"
 
 [node name="Slot3" type="Marker2D" parent="MapDecor/SlotsSabana" unique_id=648417511]
 texture_filter = 1
 position = Vector2(208, 160)
 script = ExtResource("10_slot")
-tree_type = "akasia"
 
 [node name="Slot4" type="Marker2D" parent="MapDecor/SlotsSabana" unique_id=1400346460]
 texture_filter = 1
 position = Vector2(240, 160)
 script = ExtResource("10_slot")
-tree_type = "akasia"
 
 [node name="Slot5" type="Marker2D" parent="MapDecor/SlotsSabana"]
 texture_filter = 1
 position = Vector2(124, 196)
 script = ExtResource("10_slot")
-tree_type = "akasia"
 
 [node name="Slot6" type="Marker2D" parent="MapDecor/SlotsSabana"]
 texture_filter = 1
 position = Vector2(264, 188)
 script = ExtResource("10_slot")
-tree_type = "akasia"
 
 [node name="Slot7" type="Marker2D" parent="MapDecor/SlotsSabana"]
 texture_filter = 1
 position = Vector2(264, 220)
 script = ExtResource("10_slot")
-tree_type = "akasia"
 
 [node name="Slot8" type="Marker2D" parent="MapDecor/SlotsSabana"]
 texture_filter = 1
 position = Vector2(264, 292)
 script = ExtResource("10_slot")
-tree_type = "akasia"
 
 [node name="SlotsMangrove" type="Node2D" parent="MapDecor" unique_id=333180021]
 y_sort_enabled = true
@@ -265,49 +254,41 @@ y_sort_enabled = true
 texture_filter = 1
 position = Vector2(420, 192)
 script = ExtResource("10_slot")
-tree_type = "bakau"
 
 [node name="Slot2" type="Marker2D" parent="MapDecor/SlotsMangrove" unique_id=1576319300]
 texture_filter = 1
 position = Vector2(452, 192)
 script = ExtResource("10_slot")
-tree_type = "bakau"
 
 [node name="Slot3" type="Marker2D" parent="MapDecor/SlotsMangrove" unique_id=188188945]
 texture_filter = 1
 position = Vector2(508, 192)
 script = ExtResource("10_slot")
-tree_type = "bakau"
 
 [node name="Slot4" type="Marker2D" parent="MapDecor/SlotsMangrove" unique_id=531054003]
 texture_filter = 1
 position = Vector2(408, 220)
 script = ExtResource("10_slot")
-tree_type = "bakau"
 
 [node name="Slot5" type="Marker2D" parent="MapDecor/SlotsMangrove"]
 texture_filter = 1
 position = Vector2(408, 288)
 script = ExtResource("10_slot")
-tree_type = "bakau"
 
 [node name="Slot6" type="Marker2D" parent="MapDecor/SlotsMangrove"]
 texture_filter = 1
 position = Vector2(408, 320)
 script = ExtResource("10_slot")
-tree_type = "bakau"
 
 [node name="Slot7" type="Marker2D" parent="MapDecor/SlotsMangrove"]
 texture_filter = 1
 position = Vector2(396, 348)
 script = ExtResource("10_slot")
-tree_type = "bakau"
 
 [node name="Slot8" type="Marker2D" parent="MapDecor/SlotsMangrove"]
 texture_filter = 1
 position = Vector2(388, 196)
 script = ExtResource("10_slot")
-tree_type = "bakau"
 
 [node name="Birds" type="Node2D" parent="MapDecor" unique_id=1865760580]
 
