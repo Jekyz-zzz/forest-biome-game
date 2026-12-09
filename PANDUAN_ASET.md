@@ -73,6 +73,15 @@ Catatan:
   kalau konten mangrove sudah siap dirilis. Selain lewat peta, `explore.gd`
   juga menolak membuka scene mangrove secara langsung.
 - Ikon gembok ada di node `LockOverlay/LockIcon`.
+- **Dua keadaan peta:** awalnya gersang (`island_tandus.png`). Peta baru mulai
+  menghijau (`island_hijau.png`) setelah pemain membeli **bibit dan pupuk**,
+  lalu bertahap makin hijau sesuai kesuburan.
+- **Pohon rusak berganti bertahap:** setiap bibit yang dibeli menggantikan satu
+  slot pohon mati pada biome yang sesuai (`SlotsHujan` untuk meranti,
+  `SlotsSabana` untuk akasia, `SlotsMangrove` untuk bakau). Slot yang belum
+  terisi tetap menampilkan pohon mati.
+- Tombol zona hutan membesar/miring saat hover dan mengecil saat diklik.
+  Mangrove yang terkunci bergetar saat diklik sebagai isyarat tidak bisa masuk.
 
 ## 4. Penjelajahan (`scenes/explore.tscn`)
 

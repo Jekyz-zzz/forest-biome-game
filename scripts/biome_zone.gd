@@ -50,12 +50,28 @@ extends Button
 var saved := false
 var completed := false
 
+var _hovered := false
+var _anim_tween: Tween
+var _base_modulate := Color.WHITE
+var _tilt := 0.018
+
 
 func _ready() -> void:
 	flat = true
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	pivot_offset = size / 2.0
+	if biome_id == "sabana":
+		_tilt = -0.018
+	elif biome_id == "mangrove":
+		_tilt = 0.014
 	if not resized.is_connected(_layout_content):
 		resized.connect(_layout_content)
+	if not Engine.is_editor_hint():
+		mouse_entered.connect(_on_hover_changed.bind(true))
+		mouse_exited.connect(_on_hover_changed.bind(false))
+		button_down.connect(_on_button_down)
+		button_up.connect(_on_button_up)
+		pressed.connect(_on_pressed)
 	_refresh()
 
 
@@ -107,7 +123,8 @@ func _refresh() -> void:
 		title.visible = shown_title != ""
 	if lock != null:
 		lock.visible = locked and not use_locked_art
-	modulate = Color(0.72, 0.72, 0.72) if locked and not use_locked_art else Color.WHITE
+	_base_modulate = Color(0.72, 0.72, 0.72) if locked and not use_locked_art else Color.WHITE
+	modulate = _brighten(_base_modulate, 1.12) if _hovered else _base_modulate
 	_layout_content.call_deferred()
 
 	if status == null:
@@ -130,6 +147,7 @@ func _refresh() -> void:
 ## tergambar (Art memakai "keep aspect centered", jadi tinggi gambar bisa
 ## lebih kecil dari kotaknya).
 func _layout_content() -> void:
+	pivot_offset = size / 2.0
 	var content := get_node_or_null("Content") as Control
 	var art_rect := get_node_or_null("Art") as TextureRect
 	var placeholder := get_node_or_null("Placeholder") as Control
@@ -150,3 +168,85 @@ func _layout_content() -> void:
 	content.offset_right = 0.0
 	content.offset_top = bottom
 	content.offset_bottom = bottom + h
+
+
+# ------------------------------------------------------------ animasi tombol --
+
+## Hover: sedikit membesar, miring, dan menyala. Klik: mengecil lalu memantul.
+## Zona terkunci (Mangrove) bergetar saat diklik sebagai isyarat tidak bisa masuk.
+func _on_hover_changed(on: bool) -> void:
+	_hovered = on
+	var target_scale := Vector2(1.06, 1.06) if on else Vector2.ONE
+	var target_rot := _tilt if on else 0.0
+	var target_mod := _brighten(_base_modulate, 1.12) if on else _base_modulate
+	_run_anim(
+		target_scale, target_rot, target_mod,
+		0.18 if on else 0.15,
+		Tween.TRANS_BACK if on else Tween.TRANS_SINE
+	)
+
+
+func _on_button_down() -> void:
+	_run_anim(
+		Vector2(0.95, 0.95), -_tilt * 0.4, _brighten(_base_modulate, 0.94),
+		0.07, Tween.TRANS_SINE
+	)
+
+
+func _on_button_up() -> void:
+	_on_hover_changed(is_hovered())
+
+
+func _on_pressed() -> void:
+	if locked:
+		_play_locked_shake()
+	else:
+		_run_anim(
+			Vector2(1.08, 1.08), 0.0, _brighten(_base_modulate, 1.16),
+			0.12, Tween.TRANS_BACK
+		)
+
+
+func _play_locked_shake() -> void:
+	var hover_scale := Vector2(1.04, 1.04) if _hovered else Vector2.ONE
+	_run_anim(hover_scale, _tilt * 2.2, _base_modulate, 0.06, Tween.TRANS_SINE, false)
+	_anim_tween.tween_property(self, "rotation", -_tilt * 2.2, 0.07)
+	_anim_tween.tween_property(self, "rotation", _tilt * 1.3, 0.06)
+	_anim_tween.tween_property(self, "rotation", 0.0, 0.12)
+	_anim_tween.tween_callback(func() -> void: _on_hover_changed(_hovered))
+
+	var lock_icon := get_node_or_null("LockOverlay/VBox/LockIcon") as Control
+	if lock_icon != null:
+		lock_icon.pivot_offset = lock_icon.size / 2.0
+		var pulse := create_tween()
+		pulse.tween_property(lock_icon, "scale", Vector2(1.16, 1.16), 0.08)
+		pulse.tween_property(lock_icon, "scale", Vector2.ONE, 0.18)
+
+
+func _run_anim(
+	target_scale: Vector2,
+	target_rot: float,
+	target_mod: Color,
+	duration: float,
+	trans: Tween.TransitionType,
+	parallel := true
+) -> void:
+	if _anim_tween != null and _anim_tween.is_valid():
+		_anim_tween.kill()
+	_anim_tween = create_tween()
+	if parallel:
+		_anim_tween.set_parallel(true)
+	_anim_tween.set_trans(trans)
+	_anim_tween.set_ease(Tween.EASE_OUT)
+	_anim_tween.tween_property(self, "scale", target_scale, duration)
+	_anim_tween.tween_property(self, "rotation", target_rot, duration)
+	_anim_tween.tween_property(self, "modulate", target_mod, duration)
+
+
+func _brighten(base: Color, factor: float) -> Color:
+	return Color(
+		minf(base.r * factor, 1.0),
+		minf(base.g * factor, 1.0),
+		minf(base.b * factor, 1.0),
+		base.a
+	)

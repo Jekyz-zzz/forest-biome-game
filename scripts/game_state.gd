@@ -73,10 +73,14 @@ var last_run: Dictionary = {}
 
 ## Jumlah bibit yang sudah ditanam per jenis (dari pembelian di toko).
 var planted: Dictionary = {"meranti": 0, "akasia": 0, "bakau": 0}
+## Jumlah pupuk yang sudah dibeli. Peta baru mulai menghijau setelah pemain
+## membeli bibit DAN pupuk, bukan salah satunya.
+var fertilizer_used := 0
 ## Kesuburan peta. Naik setiap beli bibit/pupuk, menentukan tahap hijau peta.
 var fertility := 0
 
-## Ambang fertility untuk tahap peta 0, 1, 2, 3. Ubah di sini kalau perlu.
+## Ambang fertility untuk tahap peta 1, 2, 3. Tahap 0 (gersang) bertahan
+## sampai pemain membeli bibit DAN pupuk. Ubah angkanya kalau perlu.
 const MAP_STAGE_THRESHOLDS: Array[int] = [0, 3, 6, 10]
 
 ## Efek tiap item toko: "plant" = jenis pohon yang ditanam (boleh kosong),
@@ -277,6 +281,7 @@ func save_game() -> void:
 		"settings": settings,
 		"biome_progress": biome_progress,
 		"planted": planted,
+		"fertilizer_used": fertilizer_used,
 		"fertility": fertility,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -326,6 +331,12 @@ func load_game() -> void:
 			count = int(loaded_planted.get(tree_id, 0))
 		planted[tree_id] = maxi(count, 0)
 	fertility = maxi(int(data.get("fertility", 0)), 0)
+	## Save lama belum punya data pupuk. Perkirakan dari selisih kesuburan
+	## dan jumlah bibit supaya peta tidak tiba-tiba kembali gersang.
+	if data.has("fertilizer_used"):
+		fertilizer_used = maxi(int(data.get("fertilizer_used", 0)), 0)
+	else:
+		fertilizer_used = maxi(fertility - total_planted(), 0)
 
 
 # ---------------------------------------------------------------- progres --
@@ -415,14 +426,34 @@ func record_purchase(item_id: String) -> void:
 	var plant_id := String(effect.get("plant", ""))
 	if plant_id != "":
 		planted[plant_id] = int(planted.get(plant_id, 0)) + 1
+	elif int(effect.get("fertility", 0)) > 0:
+		fertilizer_used += 1
 	fertility += int(effect.get("fertility", 0))
 	save_game()
 
 
-## Tahap kehijauan peta (0-3) berdasarkan fertility.
+## Jumlah semua bibit pohon yang sudah dibeli.
+func total_planted() -> int:
+	var total := 0
+	for tree_id in planted:
+		total += maxi(int(planted[tree_id]), 0)
+	return total
+
+
+## Peta baru menghijau kalau pemain sudah membeli bibit DAN pupuk.
+func map_has_greened() -> bool:
+	return total_planted() > 0 and fertilizer_used > 0
+
+
+## Tahap kehijauan peta (0-3).
+## Tahap 0 = gersang. Setelah bibit + pupuk dibeli, tahap langsung naik ke 1,
+## lalu bertambah seiring kesuburan. Pohon mati tetap tampil sampai digantikan
+## satu per satu oleh bibit yang dibeli (lihat map.gd).
 func get_map_stage() -> int:
-	var stage := 0
-	for i in range(MAP_STAGE_THRESHOLDS.size()):
+	if not map_has_greened():
+		return 0
+	var stage := 1
+	for i in range(1, MAP_STAGE_THRESHOLDS.size()):
 		if fertility >= MAP_STAGE_THRESHOLDS[i]:
 			stage = i
 	return stage
