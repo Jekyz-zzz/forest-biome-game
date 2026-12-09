@@ -2,12 +2,10 @@
 class_name TreeSlot
 extends Marker2D
 ## Satu slot pohon di peta. Titik Marker = pangkal pohon.
-## Texture biasanya diisi otomatis oleh map.gd dari array per jenis
-## (lihat properti di node Map). Kalau texture kosong, slot menggambar
-## placeholder sederhana: cokelat = mati, hijau = hidup.
+## Texture diisi otomatis oleh map.gd dari array tekstur pohon di node Map.
+## Kalau texture kosong, slot menggambar placeholder sederhana:
+## cokelat = mati, hijau = hidup.
 
-## Jenis pohon untuk slot ini: "meranti", "akasia", atau "bakau".
-@export var tree_type := "meranti"
 @export var dead_texture: Texture2D:
 	set(value):
 		dead_texture = value

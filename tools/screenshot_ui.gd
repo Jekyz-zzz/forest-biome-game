@@ -214,9 +214,6 @@ func _shot_shop() -> void:
 	add_child(shop)
 	await _settle()
 	await _shot("shop")
-	shop._on_tab_pressed("pupuk")
-	await _settle()
-	await _shot("shop_pupuk")
 	shop.queue_free()
 	await get_tree().process_frame
 

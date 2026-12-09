@@ -16,20 +16,12 @@ extends Control
 	set(value):
 		dead_tree_texture = value
 		_apply_tree_textures()
-## Variasi pohon hidup per jenis. Slot ke-1, 3, 5, ... memakai variasi 1,
-## slot ke-2, 4, 6, ... memakai variasi 2, dan seterusnya (tidak acak).
-## Kalau array akasia/bakau kosong, dipakai variasi meranti.
-@export var meranti_textures: Array[Texture2D] = []:
+## Variasi pohon hidup. Satu set tekstur dipakai untuk semua area peta.
+## Slot ke-1, 3, 5, ... memakai variasi 1, slot ke-2, 4, 6, ... memakai
+## variasi 2, dan seterusnya (tidak acak).
+@export var tree_textures: Array[Texture2D] = []:
 	set(value):
-		meranti_textures = value
-		_apply_tree_textures()
-@export var akasia_textures: Array[Texture2D] = []:
-	set(value):
-		akasia_textures = value
-		_apply_tree_textures()
-@export var bakau_textures: Array[Texture2D] = []:
-	set(value):
-		bakau_textures = value
+		tree_textures = value
 		_apply_tree_textures()
 @export_group("")
 
@@ -44,12 +36,13 @@ var _zone_nodes: Dictionary = {}
 ## Tahap 0 = gersang. Tahap 1 baru aktif setelah pemain membeli bibit DAN
 ## pupuk (lihat GameState.map_has_greened()).
 const GREEN_ALPHA_BY_STAGE: Array[float] = [0.0, 0.55, 0.78, 1.0]
-## Grup slot pohon -> jenis pohon di GameState.planted.
-const SLOT_GROUPS := {
-	"MapDecor/SlotsHujan": "meranti",
-	"MapDecor/SlotsSabana": "akasia",
-	"MapDecor/SlotsMangrove": "bakau",
-}
+## Semua grup slot pohon di peta. Bibit yang dibeli mengisi slot secara
+## bergiliran supaya ketiga area tumbuh bersamaan.
+const SLOT_GROUPS: Array[String] = [
+	"MapDecor/SlotsHujan",
+	"MapDecor/SlotsSabana",
+	"MapDecor/SlotsMangrove",
+]
 
 
 func _ready() -> void:
@@ -93,15 +86,6 @@ func _apply_background() -> void:
 
 # ----------------------------------------------------------- kehijauan --
 
-func _textures_for(tree_id: String) -> Array[Texture2D]:
-	var list: Array[Texture2D] = meranti_textures
-	if tree_id == "akasia" and not akasia_textures.is_empty():
-		list = akasia_textures
-	elif tree_id == "bakau" and not bakau_textures.is_empty():
-		list = bakau_textures
-	return list
-
-
 ## Pasang texture ke setiap slot. Jalan juga di editor untuk pratinjau.
 func _apply_tree_textures() -> void:
 	if not is_inside_tree():
@@ -110,14 +94,13 @@ func _apply_tree_textures() -> void:
 		var group := get_node_or_null(group_path)
 		if group == null:
 			continue
-		var list := _textures_for(String(SLOT_GROUPS[group_path]))
 		var index := 0
 		for slot in group.get_children():
 			if not slot is TreeSlot:
 				continue
 			var tree_slot := slot as TreeSlot
 			tree_slot.dead_texture = dead_tree_texture
-			tree_slot.alive_texture = list[index % list.size()] if not list.is_empty() else null
+			tree_slot.alive_texture = tree_textures[index % tree_textures.size()] if not tree_textures.is_empty() else null
 			index += 1
 
 
@@ -127,25 +110,37 @@ func _refresh_map_growth() -> void:
 	if green != null:
 		green.modulate.a = GREEN_ALPHA_BY_STAGE[stage]
 
+	## Sebelum bibit + pupuk dibeli, peta tetap gersang: semua pohon mati.
+	var grown := 0
+	if GameState.map_has_greened():
+		grown = GameState.seed_count()
+
+	var slots_by_group: Array = []
+	var max_slots := 0
 	for group_path in SLOT_GROUPS:
 		var group := get_node_or_null(group_path)
 		if group == null:
 			continue
-		var tree_id := String(SLOT_GROUPS[group_path])
-		## Sebelum bibit + pupuk dibeli, peta tetap gersang: semua pohon mati.
-		var grown := 0
-		if GameState.map_has_greened():
-			grown = int(GameState.planted.get(tree_id, 0))
-		var index := 0
-		for slot in group.get_children():
-			if slot is TreeSlot:
-				var tree_slot := slot as TreeSlot
-				## Setiap bibit menggantikan satu pohon mati. Slot yang belum
-				## terisi tetap menampilkan pohon rusak supaya pergantiannya
-				## terlihat bertahap, bukan langsung hilang semua.
-				tree_slot.alive = index < grown
-				tree_slot.visible = true
-				index += 1
+		var slots: Array[TreeSlot] = []
+		for child in group.get_children():
+			if child is TreeSlot:
+				slots.append(child as TreeSlot)
+		slots_by_group.append(slots)
+		max_slots = maxi(max_slots, slots.size())
+
+	## Isi bergiliran: slot pertama tiap area, lalu slot kedua, dst.
+	## Setiap bibit menggantikan satu pohon mati, jadi pergantiannya terlihat
+	## bertahap dan ketiga area tumbuh bersamaan.
+	var filled := 0
+	for i in range(max_slots):
+		for gi in range(slots_by_group.size()):
+			var slots: Array = slots_by_group[gi]
+			if i >= slots.size():
+				continue
+			var tree_slot: TreeSlot = slots[i]
+			tree_slot.alive = filled < grown
+			tree_slot.visible = true
+			filled += 1
 
 
 # ------------------------------------------------------------------ zona --

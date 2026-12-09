@@ -13,24 +13,19 @@ const OUT_DIR := "res://screenshots/debug"
 ## Frame yang ditunggu sebelum mengambil gambar (biar layout & texture siap).
 const WAIT_FRAMES := 12
 
-## fertility + fertilizer_used menentukan tahap peta (lihat GameState).
+## jumlah bibit/pupuk menentukan tahap peta (lihat GameState).
 ## Peta baru menghijau setelah ada bibit DAN pupuk.
 ## completed = bioma yang dianggap sudah diselamatkan + kuis selesai.
 const CASES := [
-	{"name": "stage0", "fertility": 0, "fertilizer_used": 0,
-		"planted": {"meranti": 0, "akasia": 0, "bakau": 0}, "completed": []},
-	{"name": "seed_only", "fertility": 3, "fertilizer_used": 0,
-		"planted": {"meranti": 2, "akasia": 1, "bakau": 0}, "completed": []},
-	{"name": "stage1", "fertility": 3, "fertilizer_used": 1,
-		"planted": {"meranti": 2, "akasia": 1, "bakau": 0}, "completed": []},
-	{"name": "stage2", "fertility": 6, "fertilizer_used": 1,
-		"planted": {"meranti": 3, "akasia": 2, "bakau": 1}, "completed": []},
-	{"name": "stage3", "fertility": 18, "fertilizer_used": 2,
-		"planted": {"meranti": 8, "akasia": 6, "bakau": 4}, "completed": []},
-	{"name": "mangrove_locked", "fertility": 6, "fertilizer_used": 1,
-		"planted": {"meranti": 3, "akasia": 3, "bakau": 2}, "completed": ["hujan"]},
-	{"name": "mangrove_unlocked", "fertility": 6, "fertilizer_used": 1,
-		"planted": {"meranti": 3, "akasia": 3, "bakau": 2}, "completed": ["hujan", "sabana"]},
+	{"name": "stage0", "seeds": 0, "kompos": 0, "super": 0, "completed": []},
+	{"name": "seed_only", "seeds": 4, "kompos": 0, "super": 0, "completed": []},
+	{"name": "stage1", "seeds": 3, "kompos": 1, "super": 0, "completed": []},
+	{"name": "stage2", "seeds": 6, "kompos": 1, "super": 0, "completed": []},
+	{"name": "stage3", "seeds": 18, "kompos": 4, "super": 2, "completed": []},
+	{"name": "mangrove_locked", "seeds": 7, "kompos": 1, "super": 0,
+		"completed": ["hujan"]},
+	{"name": "mangrove_unlocked", "seeds": 7, "kompos": 1, "super": 0,
+		"completed": ["hujan", "sabana"]},
 ]
 
 
@@ -59,9 +54,12 @@ func _ready() -> void:
 
 ## Atur GameState di memori saja.
 func _apply_case(c: Dictionary) -> void:
-	GameState.fertility = int(c["fertility"])
-	GameState.fertilizer_used = int(c.get("fertilizer_used", 0))
-	GameState.planted = (c["planted"] as Dictionary).duplicate()
+	GameState.purchase_counts = {
+		"meranti": int(c.get("seeds", 0)),
+		"kompos": int(c.get("kompos", 0)),
+		"super": int(c.get("super", 0)),
+	}
+	GameState.recompute_growth_totals()
 	GameState.biome_progress = {}
 	for biome_id in ["hujan", "sabana", "mangrove"]:
 		var done: bool = biome_id in c["completed"]
