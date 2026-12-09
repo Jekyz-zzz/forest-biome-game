@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://clcgxh5jahsx6"
-path="res://.godot/imported/player_run_3.png-f2156fe7534afb6b8d3383ae63d2b040.ctex"
+uid="uid://dtmbfmlo0skg8"
+path="res://.godot/imported/01 Sky 1.png-f70b28126a25afd594aaed76504e9fd5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/player/player_run_3.png"
-dest_files=["res://.godot/imported/player_run_3.png-f2156fe7534afb6b8d3383ae63d2b040.ctex"]
+source_file="res://assets/sprites/backgrounds/01 Sky 1.png"
+dest_files=["res://.godot/imported/01 Sky 1.png-f70b28126a25afd594aaed76504e9fd5.ctex"]
 
 [params]
 

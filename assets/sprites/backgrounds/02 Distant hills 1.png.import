@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dp4n56jl64nob"
-path="res://.godot/imported/Binar SpriteSheetfix.png-2a1adfe7436dc52fa27fc026b71b4f95.ctex"
+uid="uid://c0ndbxwn3aya1"
+path="res://.godot/imported/02 Distant hills 1.png-cee72c1fd78c4e5518f79e6e15a6d1e0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/player/Binar SpriteSheetfix.png"
-dest_files=["res://.godot/imported/Binar SpriteSheetfix.png-2a1adfe7436dc52fa27fc026b71b4f95.ctex"]
+source_file="res://assets/sprites/backgrounds/02 Distant hills 1.png"
+dest_files=["res://.godot/imported/02 Distant hills 1.png-cee72c1fd78c4e5518f79e6e15a6d1e0.ctex"]
 
 [params]
 

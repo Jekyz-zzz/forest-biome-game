@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://g2xpgn3f6v1r"
-path="res://.godot/imported/player_idle.png-26d1b4b5e38f20f75cb84179850b1569.ctex"
+uid="uid://4gagcp2ll5el"
+path="res://.godot/imported/Binar SpriteSheetfix 1.png-a54ba1a3dca723b6940690e0f9fb5074.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/player/player_idle.png"
-dest_files=["res://.godot/imported/player_idle.png-26d1b4b5e38f20f75cb84179850b1569.ctex"]
+source_file="res://assets/sprites/player/Binar SpriteSheetfix 1.png"
+dest_files=["res://.godot/imported/Binar SpriteSheetfix 1.png-a54ba1a3dca723b6940690e0f9fb5074.ctex"]
 
 [params]
 

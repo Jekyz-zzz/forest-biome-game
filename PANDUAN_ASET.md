@@ -95,7 +95,8 @@ Semua latar, pohon, dan properti biome adalah node ColorRect di bawah
 | `Soil`, `GroundTop`, `Water` | Tanah, permukaan tanah, dan air (khusus mangrove). |
 | `GroundArt/Sabana` | Tanah bertekstur (`tiles/figma/tile_top_middle.png`, diulang sepanjang level, ikut bergulir). Tambah child bernama `Hujan`/`Mangrove` untuk bioma lain; `GroundTop` otomatis disembunyikan bila ada. |
 | `GroundArt/Hujan` | Tanah 3 potong `tiles/ground_hujan_left/mid/right.png` (satuan anak = piksel gambar, skala di node `Hujan`). `Left` di awal level, `MidClip/Mid` diulang (texture repeat) 36x, `Right` di akhir setelah gerbang. `MidClip` memotong 12 baris teratas dan menutupi 24 kolom terakhir `Left` agar tidak muncul garis di sambungan. Garis rumput (baris 80 gambar) = permukaan collision y=324. |
-| `Backdrop/Hujan`, `Backdrop/Sabana` | Latar diam (CanvasLayer di belakang dunia, tidak ikut bergulir). |
+| `Backdrop/Hujan` | Latar diam hutan tropis (`assets/ui/screens/start.png`, CanvasLayer di belakang dunia). |
+| `Backdrop/Sabana/01..05` | Parallax Sabana 5 lapis: `01 Sky 1.png` (paling belakang), `02 Distant hills 1.png`, `03 Middle savanna 2.png`, `04 Foreground acacias 2.png`, `05 Near grasses 2.png` (paling depan). Tiap lapisan punya dua salinan `A`/`B`; `B` dicerminkan agar sambungan mulus. Kecepatan gulir diatur di `PARALLAX_FACTORS` (`scripts/explore.gd`). |
 | `Mist/Mist1..6` | Kabut tipis. |
 | `Decor/Decor01..14` | Pohon latar belakang (`Trunk`, `Canopy`, `Grass`). Satu set dipakai untuk semua biome dan di-tint otomatis. |
 | `Props/Hujan`, `Props/Sabana`, `Props/Mangrove` | Properti khas tiap biome. Hanya grup biome aktif yang ditampilkan. |
@@ -141,7 +142,8 @@ Inspector root **MinigameRunner**:
 | Node | Fungsi |
 | --- | --- |
 | `Placeholders/Sky`, `Sun`, `Hills/Hill1..4` | Langit, matahari, dan bukit sabana. |
-| `Placeholders/Soil`, `DryGrass`, `Tufts/Tuft*` | Tanah kering dan rumput. |
+| `Placeholders/SabanaHills`, `SabanaMiddle`, `SabanaAcacias`, `DryGrass` | Lapisan latar Sabana dari `assets/sprites/backgrounds/01..05` (versi diam, tanpa parallax). |
+| `Placeholders/Soil`, `Tufts/Tuft*` | Tanah kering dan rumpun rumput. |
 | `Placeholders/FirePrototype` | Bentuk api (`Glow`, `Flame`, `Inner`), diduplikasi saat api muncul. |
 | `Placeholders/Decals` | Tempat bekas terbakar ditambahkan saat game berjalan. |
 

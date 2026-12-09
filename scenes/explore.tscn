@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=25 format=3]
 
 
 [ext_resource type="Script" path="res://scripts/explore.gd" id="1"]
@@ -13,7 +13,11 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/animals/komodo.png" id="16_komodo"]
 [ext_resource type="Texture2D" path="res://assets/sprites/plants/rafflesia.png" id="17_rafflesia"]
 [ext_resource type="Texture2D" path="res://assets/ui/screens/start.png" id="18_bg_hujan"]
-[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_sabana.png" id="19_bg_sabana"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/01 Sky 1.png" id="19_sabana_01"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/02 Distant hills 1.png" id="26_sabana_02"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/03 Middle savanna 2.png" id="27_sabana_03"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/04 Foreground acacias 2.png" id="28_sabana_04"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/05 Near grasses 2.png" id="29_sabana_05"]
 [ext_resource type="Texture2D" path="res://assets/sprites/map/trees/tree_meranti_1.png" id="20_tree_meranti"]
 [ext_resource type="Texture2D" path="res://assets/sprites/map/trees/tree_akasia.png" id="21_tree_akasia"]
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/figma/tile_top_middle.png" id="22_ground_sabana"]
@@ -42,14 +46,108 @@ mouse_filter = 2
 texture = ExtResource("18_bg_hujan")
 expand_mode = 1
 
-[node name="Sabana" type="TextureRect" parent="Backdrop"]
+[node name="Sabana" type="Node2D" parent="Backdrop"]
 visible = false
+
+[node name="01" type="Node2D" parent="Backdrop/Sabana"]
+
+[node name="A" type="TextureRect" parent="Backdrop/Sabana/01"]
 offset_top = -71.0
 offset_right = 640.0
 offset_bottom = 360.0
 mouse_filter = 2
-texture = ExtResource("19_bg_sabana")
+texture = ExtResource("19_sabana_01")
 expand_mode = 1
+
+[node name="B" type="TextureRect" parent="Backdrop/Sabana/01"]
+offset_left = 640.0
+offset_top = -71.0
+offset_right = 1280.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("19_sabana_01")
+expand_mode = 1
+flip_h = true
+
+[node name="02" type="Node2D" parent="Backdrop/Sabana"]
+
+[node name="A" type="TextureRect" parent="Backdrop/Sabana/02"]
+offset_top = 118.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("26_sabana_02")
+expand_mode = 1
+
+[node name="B" type="TextureRect" parent="Backdrop/Sabana/02"]
+offset_left = 640.0
+offset_top = 118.0
+offset_right = 1280.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("26_sabana_02")
+expand_mode = 1
+flip_h = true
+
+[node name="03" type="Node2D" parent="Backdrop/Sabana"]
+
+[node name="A" type="TextureRect" parent="Backdrop/Sabana/03"]
+offset_top = 160.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("27_sabana_03")
+expand_mode = 1
+
+[node name="B" type="TextureRect" parent="Backdrop/Sabana/03"]
+offset_left = 640.0
+offset_top = 160.0
+offset_right = 1280.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("27_sabana_03")
+expand_mode = 1
+flip_h = true
+
+[node name="04" type="Node2D" parent="Backdrop/Sabana"]
+
+[node name="A" type="TextureRect" parent="Backdrop/Sabana/04"]
+offset_top = -9.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("28_sabana_04")
+expand_mode = 1
+
+[node name="B" type="TextureRect" parent="Backdrop/Sabana/04"]
+offset_left = 640.0
+offset_top = -9.0
+offset_right = 1280.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("28_sabana_04")
+expand_mode = 1
+flip_h = true
+
+[node name="05" type="Node2D" parent="Backdrop/Sabana"]
+
+[node name="A" type="TextureRect" parent="Backdrop/Sabana/05"]
+offset_top = 294.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("29_sabana_05")
+expand_mode = 1
+
+[node name="B" type="TextureRect" parent="Backdrop/Sabana/05"]
+offset_left = 640.0
+offset_top = 294.0
+offset_right = 1280.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("29_sabana_05")
+expand_mode = 1
+flip_h = true
 
 [node name="Placeholders" type="Node2D" parent="."]
 

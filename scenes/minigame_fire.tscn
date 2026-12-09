@@ -1,9 +1,12 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/minigame_fire.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/placeholder.gd" id="2_ph"]
-[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_sabana.png" id="3_bg"]
-[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/sabana_grass_front.png" id="4_grass"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/01 Sky 1.png" id="3_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/05 Near grasses 2.png" id="4_grass"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/02 Distant hills 1.png" id="5_hills"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/03 Middle savanna 2.png" id="6_middle"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/04 Foreground acacias 2.png" id="7_acacias"]
 
 [node name="MinigameFire" type="Node2D"]
 script = ExtResource("1")
@@ -76,6 +79,30 @@ mouse_filter = 2
 color = Color(0.8471, 0.6431, 0.2902, 1)
 script = ExtResource("2_ph")
 
+[node name="SabanaHills" type="ColorRect" parent="Placeholders"]
+offset_top = 118.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+script = ExtResource("2_ph")
+art = ExtResource("5_hills")
+
+[node name="SabanaMiddle" type="ColorRect" parent="Placeholders"]
+offset_top = 160.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+script = ExtResource("2_ph")
+art = ExtResource("6_middle")
+
+[node name="SabanaAcacias" type="ColorRect" parent="Placeholders"]
+offset_top = -9.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+script = ExtResource("2_ph")
+art = ExtResource("7_acacias")
+
 [node name="Soil" type="ColorRect" parent="Placeholders"]
 offset_top = 324.0
 offset_right = 640.0
@@ -85,7 +112,7 @@ color = Color(0.6118, 0.4784, 0.2706, 1)
 script = ExtResource("2_ph")
 
 [node name="DryGrass" type="ColorRect" parent="Placeholders"]
-offset_top = 198.0
+offset_top = 294.0
 offset_right = 640.0
 offset_bottom = 360.0
 mouse_filter = 2
