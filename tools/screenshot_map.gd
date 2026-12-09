@@ -13,20 +13,23 @@ const OUT_DIR := "res://screenshots/debug"
 ## Frame yang ditunggu sebelum mengambil gambar (biar layout & texture siap).
 const WAIT_FRAMES := 12
 
-## fertility menentukan tahap peta (lihat GameState.MAP_STAGE_THRESHOLDS).
+## fertility + fertilizer_used menentukan tahap peta (lihat GameState).
+## Peta baru menghijau setelah ada bibit DAN pupuk.
 ## completed = bioma yang dianggap sudah diselamatkan + kuis selesai.
 const CASES := [
-	{"name": "stage0", "fertility": 0,
+	{"name": "stage0", "fertility": 0, "fertilizer_used": 0,
 		"planted": {"meranti": 0, "akasia": 0, "bakau": 0}, "completed": []},
-	{"name": "stage1", "fertility": 3,
+	{"name": "seed_only", "fertility": 3, "fertilizer_used": 0,
 		"planted": {"meranti": 2, "akasia": 1, "bakau": 0}, "completed": []},
-	{"name": "stage2", "fertility": 6,
+	{"name": "stage1", "fertility": 3, "fertilizer_used": 1,
+		"planted": {"meranti": 2, "akasia": 1, "bakau": 0}, "completed": []},
+	{"name": "stage2", "fertility": 6, "fertilizer_used": 1,
 		"planted": {"meranti": 3, "akasia": 2, "bakau": 1}, "completed": []},
-	{"name": "stage3", "fertility": 18,
+	{"name": "stage3", "fertility": 18, "fertilizer_used": 2,
 		"planted": {"meranti": 8, "akasia": 6, "bakau": 4}, "completed": []},
-	{"name": "mangrove_locked", "fertility": 6,
+	{"name": "mangrove_locked", "fertility": 6, "fertilizer_used": 1,
 		"planted": {"meranti": 3, "akasia": 3, "bakau": 2}, "completed": ["hujan"]},
-	{"name": "mangrove_unlocked", "fertility": 6,
+	{"name": "mangrove_unlocked", "fertility": 6, "fertilizer_used": 1,
 		"planted": {"meranti": 3, "akasia": 3, "bakau": 2}, "completed": ["hujan", "sabana"]},
 ]
 
@@ -57,6 +60,7 @@ func _ready() -> void:
 ## Atur GameState di memori saja.
 func _apply_case(c: Dictionary) -> void:
 	GameState.fertility = int(c["fertility"])
+	GameState.fertilizer_used = int(c.get("fertilizer_used", 0))
 	GameState.planted = (c["planted"] as Dictionary).duplicate()
 	GameState.biome_progress = {}
 	for biome_id in ["hujan", "sabana", "mangrove"]:

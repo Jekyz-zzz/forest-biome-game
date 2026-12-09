@@ -41,10 +41,9 @@ extends Control
 var _zone_nodes: Dictionary = {}
 
 ## Alpha island_hijau untuk tahap peta 0, 1, 2, 3.
-const GREEN_ALPHA_BY_STAGE: Array[float] = [0.0, 0.33, 0.66, 1.0]
-## Slot kosong (pohon mati) hanya tampil sampai tahap ini. Sesudahnya
-## slot kosong disembunyikan; slot yang terisi selalu tampil.
-const SHOW_DEAD_TREES_UNTIL_STAGE := 1
+## Tahap 0 = gersang. Tahap 1 baru aktif setelah pemain membeli bibit DAN
+## pupuk (lihat GameState.map_has_greened()).
+const GREEN_ALPHA_BY_STAGE: Array[float] = [0.0, 0.55, 0.78, 1.0]
 ## Grup slot pohon -> jenis pohon di GameState.planted.
 const SLOT_GROUPS := {
 	"MapDecor/SlotsHujan": "meranti",
@@ -127,20 +126,25 @@ func _refresh_map_growth() -> void:
 	var green := get_node_or_null("BackgroundGreen") as CanvasItem
 	if green != null:
 		green.modulate.a = GREEN_ALPHA_BY_STAGE[stage]
-	var show_dead := stage <= SHOW_DEAD_TREES_UNTIL_STAGE
 
 	for group_path in SLOT_GROUPS:
 		var group := get_node_or_null(group_path)
 		if group == null:
 			continue
 		var tree_id := String(SLOT_GROUPS[group_path])
-		var grown := int(GameState.planted.get(tree_id, 0))
+		## Sebelum bibit + pupuk dibeli, peta tetap gersang: semua pohon mati.
+		var grown := 0
+		if GameState.map_has_greened():
+			grown = int(GameState.planted.get(tree_id, 0))
 		var index := 0
 		for slot in group.get_children():
 			if slot is TreeSlot:
 				var tree_slot := slot as TreeSlot
+				## Setiap bibit menggantikan satu pohon mati. Slot yang belum
+				## terisi tetap menampilkan pohon rusak supaya pergantiannya
+				## terlihat bertahap, bukan langsung hilang semua.
 				tree_slot.alive = index < grown
-				tree_slot.visible = tree_slot.alive or show_dead
+				tree_slot.visible = true
 				index += 1
 
 
