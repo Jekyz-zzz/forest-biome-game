@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3wa6u3x56vmn"
-path="res://.godot/imported/bg_sabana.png-852e9511969e569d71f67295fe2fd41f.ctex"
+uid="uid://cd6ml0iv3i28m"
+path="res://.godot/imported/03 Middle savanna 2.png-fce59616c268d68e14780217c0aa0673.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/backgrounds/bg_sabana.png"
-dest_files=["res://.godot/imported/bg_sabana.png-852e9511969e569d71f67295fe2fd41f.ctex"]
+source_file="res://assets/sprites/backgrounds/03 Middle savanna 2.png"
+dest_files=["res://.godot/imported/03 Middle savanna 2.png-fce59616c268d68e14780217c0aa0673.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2t56n3h5yu0l"
-path="res://.godot/imported/sabana_grass_front.png-c1ad9a540cf50b718a6ca3c5fd6149bb.ctex"
+uid="uid://c8vglrbjvv01y"
+path="res://.godot/imported/05 Near grasses 2.png-33dc87a1ff793a3e1ade4e7a81280fe2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/backgrounds/sabana_grass_front.png"
-dest_files=["res://.godot/imported/sabana_grass_front.png-c1ad9a540cf50b718a6ca3c5fd6149bb.ctex"]
+source_file="res://assets/sprites/backgrounds/05 Near grasses 2.png"
+dest_files=["res://.godot/imported/05 Near grasses 2.png-33dc87a1ff793a3e1ade4e7a81280fe2.ctex"]
 
 [params]
 

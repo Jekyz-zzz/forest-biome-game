@@ -13,6 +13,17 @@ const LEVEL_LENGTH := 3400.0
 const GROUND_TOP := 324.0
 const GATE_X := 3120.0
 
+## Kecepatan gulir tiap lapisan latar Sabana (01 paling belakang, 05 paling depan).
+## Nilai = pecahan gerak kamera. Dibatasi <= 0.20 supaya dua salinan lapisan
+## selalu cukup menutup layar tanpa sambungan terlihat.
+const PARALLAX_FACTORS := {
+	"01": 0.03,
+	"02": 0.06,
+	"03": 0.10,
+	"04": 0.15,
+	"05": 0.20,
+}
+
 var biome_id := "hujan"
 var data: Dictionary
 
@@ -49,6 +60,32 @@ func _ready() -> void:
 	_build_objects()
 	_build_gate()
 	_build_hud()
+
+
+func _process(_delta: float) -> void:
+	_update_parallax()
+
+
+## Menggeser 5 lapisan latar Sabana lebih lambat dari kamera sehingga tampak
+## berlapis. Tiap lapisan punya dua salinan (A normal, B dicerminkan) agar
+## sambungan tetap mulus saat bergulir.
+func _update_parallax() -> void:
+	if biome_id != "sabana":
+		return
+	var sabana := get_node_or_null("Backdrop/Sabana") as Node2D
+	if sabana == null:
+		return
+	var cam := get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var view_w := get_viewport_rect().size.x
+	var scroll := maxf(0.0, cam.get_screen_center_position().x - view_w * 0.5)
+	for layer in sabana.get_children():
+		if layer is not Node2D:
+			continue
+		var key := str(layer.name).substr(0, 2)
+		var factor: float = PARALLAX_FACTORS.get(key, 0.0)
+		(layer as Node2D).position.x = -scroll * factor
 
 
 # ------------------------------------------------------------------ dunia --

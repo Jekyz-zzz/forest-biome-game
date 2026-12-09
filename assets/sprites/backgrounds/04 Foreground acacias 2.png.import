@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://701e3l7mt0jt"
-path="res://.godot/imported/player_run_1.png-4eea406a3032fa72b88d277e1a5a50f3.ctex"
+uid="uid://br6xbxbms7ycg"
+path="res://.godot/imported/04 Foreground acacias 2.png-64d0cdce0d318e944ca612943ede6d4b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/player/player_run_1.png"
-dest_files=["res://.godot/imported/player_run_1.png-4eea406a3032fa72b88d277e1a5a50f3.ctex"]
+source_file="res://assets/sprites/backgrounds/04 Foreground acacias 2.png"
+dest_files=["res://.godot/imported/04 Foreground acacias 2.png-64d0cdce0d318e944ca612943ede6d4b.ctex"]
 
 [params]
 
