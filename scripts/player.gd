@@ -37,6 +37,7 @@ func _physics_process(delta: float) -> void:
 		ControlMode.PLAYER:
 			if Input.is_action_just_pressed("jump") and is_on_floor():
 				velocity.y = JUMP_VELOCITY
+				AudioManager.play_sfx(&"jump")
 			var direction := Input.get_axis("move_left", "move_right")
 			if absf(direction) > 0.01:
 				velocity.x = direction * SPEED

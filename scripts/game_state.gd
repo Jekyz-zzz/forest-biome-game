@@ -108,6 +108,9 @@ const PURCHASE_EFFECTS := {
 var pending_map_toast := ""
 ## Agar popup "semua bioma selesai" tidak muncul berulang-ulang tiap frame.
 var ending_shown := false
+## Kemajuan peta yang sudah "diumumkan" dengan suara (lihat take_map_news).
+var announced_map_stage := 0
+var announced_completed: Array[String] = []
 
 var _fade_layer: CanvasLayer
 var _fade_rect: ColorRect
@@ -320,6 +323,8 @@ func new_game() -> void:
 	fertility = 0
 	pending_map_toast = ""
 	ending_shown = false
+	announced_map_stage = 0
+	announced_completed.clear()
 	save_game()
 	coins_changed.emit(coins)
 
@@ -334,6 +339,8 @@ func save_game() -> void:
 		"purchase_counts": purchase_counts,
 		"fertilizer_used": fertilizer_used,
 		"fertility": fertility,
+		"announced_map_stage": announced_map_stage,
+		"announced_completed": announced_completed,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -398,6 +405,18 @@ func load_game() -> void:
 		purchase_counts["kompos"] = kompos_count
 		purchase_counts["super"] = super_count
 	recompute_growth_totals()
+
+	## Save lama belum mencatat kemajuan yang sudah diumumkan: anggap semua
+	## kemajuan yang ada sudah diumumkan supaya suara tidak muncul tiba-tiba.
+	announced_map_stage = int(data.get("announced_map_stage", get_map_stage()))
+	announced_completed.clear()
+	if data.has("announced_completed"):
+		for biome_id in data.get("announced_completed", []):
+			announced_completed.append(String(biome_id))
+	else:
+		for biome_id in BiomeData.BIOMES:
+			if is_biome_completed(biome_id):
+				announced_completed.append(String(biome_id))
 
 
 # ---------------------------------------------------------------- progres --
@@ -545,6 +564,24 @@ func map_has_greened() -> bool:
 ## Tahap 0 = gersang. Setelah bibit + pupuk dibeli, tahap langsung naik ke 1,
 ## lalu bertambah seiring kesuburan. Pohon mati tetap tampil sampai digantikan
 ## satu per satu oleh bibit yang dibeli (lihat map.gd).
+## True kalau sejak peta terakhir dibuka tahap peta naik atau ada zona yang
+## baru berstatus "Terselamatkan". Kemajuan langsung dicatat (dan disimpan),
+## jadi peta hanya memutar suara Activation sekali untuk tiap kemajuan.
+func take_map_news() -> bool:
+	var news := false
+	var stage := get_map_stage()
+	if stage > announced_map_stage:
+		announced_map_stage = stage
+		news = true
+	for biome_id in BiomeData.BIOMES:
+		if is_biome_completed(biome_id) and not announced_completed.has(biome_id):
+			announced_completed.append(String(biome_id))
+			news = true
+	if news:
+		save_game()
+	return news
+
+
 func get_map_stage() -> int:
 	if not map_has_greened():
 		return 0

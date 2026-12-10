@@ -39,6 +39,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE  # klik ditahan oleh Dim
 	_title_font = load(TITLE_FONT_PATH) as Font
 	_build()
+	AudioManager.play_sfx(&"ui_modal")
 
 
 func _build() -> void:
@@ -94,6 +95,7 @@ func _make_toggle(text: String, key: String) -> Control:
 	row.add_child(status)
 
 	_show_toggle_state(icon, status, text, icon.button_pressed)
+	icon.set_meta(&"sfx", &"ui_toggle")
 	icon.toggled.connect(_on_toggle.bind(key))
 	icon.toggled.connect(func(on: bool) -> void: _show_toggle_state(icon, status, text, on))
 	UI.add_hover_motion(icon)
@@ -111,3 +113,4 @@ func _show_toggle_state(icon: TextureButton, status: Label, text: String, on: bo
 func _on_toggle(on: bool, key: String) -> void:
 	GameState.settings[key] = on
 	GameState.save_game()
+	AudioManager.apply_settings()
