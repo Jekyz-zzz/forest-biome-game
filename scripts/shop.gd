@@ -63,12 +63,18 @@ func _build_topbar() -> void:
 	title.size = Vector2(640, 30)
 	add_child(title)
 
+	# Ditambatkan ke pojok kanan atas (margin 10) dan melebar ke kiri sesuai
+	# panjang teks, jadi angka koin sebesar apa pun tetap terlihat utuh.
 	_coin_label = UI.label(
 		"Koin: %d" % GameState.coins, 15, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT
 	)
-	_coin_label.position = Vector2(490, 14)
-	_coin_label.size = Vector2(140, 22)
 	add_child(_coin_label)
+	_coin_label.set_anchors_and_offsets_preset(
+		Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE
+	)
+	_coin_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_coin_label.offset_right = -10
+	_coin_label.offset_top = 14
 
 
 func _on_coins_changed(total: int) -> void:
@@ -82,11 +88,14 @@ func _on_back() -> void:
 # ---------------------------------------------------------------- panel --
 
 func _build_panels() -> void:
+	# Tinggi panel sama dengan Koleksi Kartu (bawah di y=346, margin 14).
+	# Daftar item ada di ScrollContainer: kalau isinya bertambah, daftar
+	# bisa digulir dan bingkai panel tetap di dalam layar.
 	var left := UI.panel_box(Vector2(376, 258))
 	left.position = Vector2(10, 88)
 	add_child(left)
 
-	var lv := UI.vbox(8)
+	var lv := UI.vbox(6)
 	left.add_child(lv)
 
 	var head := UI.hbox(8)
@@ -99,9 +108,14 @@ func _build_panels() -> void:
 	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head.add_child(note)
 
-	_items_box = UI.vbox(8)
-	_items_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lv.add_child(_items_box)
+	var items_scroll := ScrollContainer.new()
+	items_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	items_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lv.add_child(items_scroll)
+
+	_items_box = UI.vbox(5)
+	_items_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	items_scroll.add_child(_items_box)
 
 	var right := UI.panel_box(Vector2(234, 258))
 	right.position = Vector2(396, 88)
@@ -144,7 +158,7 @@ func _refresh_items() -> void:
 		_items_box.add_child(_make_item_row(item))
 
 	var note := UI.label(
-		"Peta menghijau setelah beli bibit + pupuk.",
+		"Beli 1 bibit dan 1 pupuk apa saja supaya peta mulai hijau!",
 		9, Color(0.85, 0.9, 0.82, 0.7), HORIZONTAL_ALIGNMENT_CENTER
 	)
 	_items_box.add_child(note)
@@ -153,10 +167,11 @@ func _refresh_items() -> void:
 func _make_item_row(item: Dictionary) -> Control:
 	var item_id := String(item["id"])
 	var bought := GameState.purchase_count(item_id)
-	var min_count := GameState.purchase_min(item_id)
 	var max_count := GameState.purchase_max(item_id)
 	var full := bought >= max_count
 
+	# Baris ringkas (2 baris teks): [warna] nama + jumlah dibeli / deskripsi,
+	# lalu harga di kiri tombol Beli supaya 3 item muat di panel.
 	var row := UI.hbox(8)
 
 	var chip := ColorRect.new()
@@ -166,30 +181,40 @@ func _make_item_row(item: Dictionary) -> Control:
 
 	var info := UI.vbox(2)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_child(UI.label(String(item["name"]), 13))
-	info.add_child(UI.label(
-		String(item["desc"]), 10, Color(0.85, 0.9, 0.82, 0.8),
-		HORIZONTAL_ALIGNMENT_LEFT, 190
-	))
-	info.add_child(UI.label(
-		"Dibeli %d/%d  |  min %d" % [bought, max_count, min_count],
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	var name_line := UI.hbox(6)
+	var name_l := UI.label(String(item["name"]), 13)
+	name_line.add_child(name_l)
+	var count_l := UI.label(
+		"Dibeli %d dari %d" % [bought, max_count],
 		9, UI.GOLD if full else Color(0.85, 0.9, 0.82, 0.7)
-	))
+	)
+	count_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_line.add_child(count_l)
+	info.add_child(name_line)
+	var desc_l := UI.label(
+		String(item["desc"]), 10, Color(0.85, 0.9, 0.82, 0.8)
+	)
+	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(desc_l)
 	row.add_child(info)
 
-	var right := UI.vbox(2)
-	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	var price := UI.label(
 		"%d koin" % int(item["price"]), 11, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT
 	)
-	price.custom_minimum_size = Vector2(66, 0)
-	right.add_child(price)
-	var buy := UI.button("Maks" if full else "Beli", 12, Vector2(66, 24))
+	price.custom_minimum_size = Vector2(52, 0)
+	price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(price)
+
+	# Lebar 76 muat "Beli" maupun "Maks", jadi kolom harga tetap sejajar.
+	var buy := UI.button("Maks" if full else "Beli", 12, Vector2(76, 24))
+	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	buy.disabled = full
 	buy.set_meta(&"sfx", &"")  # bunyi buy / buy_fail diputar di _on_buy
 	buy.pressed.connect(_on_buy.bind(item))
-	right.add_child(buy)
-	row.add_child(right)
+	row.add_child(buy)
 
 	return _wrap_row(row)
 
