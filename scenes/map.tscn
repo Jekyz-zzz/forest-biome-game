@@ -18,6 +18,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/map/trees/tree_meranti_1.png" id="16_mer1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/map/trees/tree_meranti_2.png" id="17_mer2"]
 [ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_shop.png" id="19_shop"]
+[ext_resource type="Script" path="res://scripts/gear_icon.gd" id="20_gear"]
 
 [node name="Map" type="Control" unique_id=241138395]
 layout_mode = 3
@@ -414,6 +415,27 @@ flat = true
 icon = ExtResource("19_shop")
 icon_alignment = 1
 expand_icon = true
+
+[node name="SettingButton" type="Button" parent="TopBar" unique_id=1477203958]
+layout_mode = 0
+offset_left = 560.0
+offset_top = 4.0
+offset_right = 632.0
+offset_bottom = 66.0
+pivot_offset = Vector2(36, 31)
+focus_mode = 0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="GearIcon" type="Control" parent="TopBar/SettingButton" unique_id=902615537]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("20_gear")
 
 [node name="Overlay" type="Control" parent="." unique_id=334917725]
 layout_mode = 1
