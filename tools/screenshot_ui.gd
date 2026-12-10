@@ -43,6 +43,9 @@ func _ready() -> void:
 		await _shot_explore_objects("hujan")
 		await _shot_explore_objects("sabana")
 		await _shot_explore_objects("mangrove")
+	if _want("bubble"): await _shot_bubbles()
+	# Hanya bila disebut: memanggil "Keluar ke Peta" lalu langsung keluar dari game.
+	if _only.has("bubble_keluar"): await _check_bubble_leave()
 	if _want("runner"): await _shot_runner()
 	if _want("fire"): await _shot_minigame("res://scenes/minigame_fire.tscn", "sabana", "fire")
 	if _want("trash"): await _shot_minigame("res://scenes/minigame_trash.tscn", "mangrove", "trash")
@@ -319,6 +322,311 @@ func _shot_explore_objects(biome_id: String) -> void:
 		i += 1
 	ex.queue_free()
 	await get_tree().process_frame
+
+
+# ------------------------------------------------------- gelembung bicara --
+
+## --only=bubble : gelembung bicara info objek (Hujan dan Sabana). Tiap objek:
+## di tengah layar (sedang mengetik, tiap halaman selesai diketik), dekat tepi
+## kiri, dan dekat tepi kanan. Diperiksa: gelembung + ekor di dalam layar, tidak
+## menimpa baris HUD, teks <= 3 baris, ujung ekor menunjuk ke objek.
+## Lalu uji sinkron voice (pindah halaman otomatis, lompat voice, tanpa voice).
+var _bubble_issues := 0
+
+
+func _shot_bubbles() -> void:
+	_bubble_issues = 0
+	var save_backup: Variant = _backup_save()
+	var touch_before := SpeechBubble.touch_mode
+	SpeechBubble.touch_mode = false
+	GameState.bubble_tutorial_seen = true  # layout di bawah tanpa tutorial
+	for biome_id in ["hujan", "sabana"]:
+		await _shot_bubble_biome(biome_id)
+	print("[screenshot_ui] gelembung: masalah layout: %d" % _bubble_issues)
+	await _shot_bubble_hints()
+	await _check_pause_resume()
+	SpeechBubble.touch_mode = touch_before
+	_restore_save(save_backup)
+
+
+## Isi file save sebelum tes (null = belum ada). Tes tutorial menulis save.
+func _backup_save() -> Variant:
+	if not FileAccess.file_exists(GameState.SAVE_PATH):
+		return null
+	return FileAccess.get_file_as_bytes(GameState.SAVE_PATH)
+
+
+func _restore_save(backup: Variant) -> void:
+	if backup == null:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.SAVE_PATH))
+	else:
+		var f := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
+		f.store_buffer(backup)
+		f.close()
+	GameState.load_game()
+	print("[screenshot_ui] save dikembalikan seperti sebelum tes")
+
+
+## Petunjuk tombol: tutorial pertama, mengetik, lanjut, halaman terakhir;
+## versi keyboard ([E]) dan sentuh ("Ketuk ...").
+func _shot_bubble_hints() -> void:
+	GameState.current_biome = "hujan"
+	var ex := (load("res://scenes/explore.tscn") as PackedScene).instantiate()
+	add_child(ex)
+	await _settle()
+	var b: SpeechBubble = ex._bubble
+	ex._player.global_position = Vector2(ex._object_tips[0].x - 170.0, 280.0)
+	await get_tree().create_timer(1.0).timeout
+	var problems: PackedStringArray = []
+
+	# Tutorial pertama (save lama / New Game: belum pernah dilihat).
+	GameState.bubble_tutorial_seen = false
+	for touch in [false, true]:
+		SpeechBubble.touch_mode = touch
+		ex._close_dialog()
+		await _settle()
+		ex._open_dialog(0)
+		AudioManager.stop_voice()
+		await get_tree().create_timer(0.6).timeout
+		_check_bubble(ex, "tutorial%s" % ("_sentuh" if touch else ""))
+		await _shot("bubble_tutorial%s" % ("_sentuh" if touch else ""))
+	if not b.is_tutorial_showing():
+		problems.append("tutorial tidak tampil")
+	b.advance()  # tekan pertama
+	await _settle()
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(GameState.SAVE_PATH))
+	var saved_flag := typeof(saved) == TYPE_DICTIONARY and bool(saved.get("bubble_tutorial_seen", false))
+	if b.is_tutorial_showing() or not GameState.bubble_tutorial_seen or not saved_flag:
+		problems.append("tutorial tidak hilang/tersimpan")
+	ex._close_dialog()
+	await _settle()
+	ex._open_dialog(0)
+	AudioManager.stop_voice()
+	await _settle()
+	if b.is_tutorial_showing():
+		problems.append("tutorial muncul lagi")
+	print("[screenshot_ui] tutorial: hilang setelah tekan pertama, tersimpan di save %s, tidak muncul lagi %s" % [
+		saved_flag, not b.is_tutorial_showing()])
+
+	# Mengetik -> lanjut -> halaman terakhir, keyboard lalu sentuh.
+	for touch in [false, true]:
+		var suffix := "_sentuh" if touch else ""
+		SpeechBubble.touch_mode = touch
+		ex._close_dialog()
+		await _settle()
+		ex._open_dialog(0)
+		AudioManager.stop_voice()
+		await get_tree().create_timer(0.6).timeout
+		_check_bubble(ex, "petunjuk_mengetik" + suffix)
+		await _shot("bubble_petunjuk_mengetik" + suffix)
+		b.advance()  # selesaikan ketikan
+		await _settle()
+		_check_bubble(ex, "petunjuk_lanjut" + suffix)
+		await _shot("bubble_petunjuk_lanjut" + suffix)
+		b.advance()  # halaman 2
+		b.advance()  # selesaikan ketikan
+		await _settle()
+		_check_bubble(ex, "petunjuk_terakhir" + suffix)
+		await _shot("bubble_petunjuk_terakhir" + suffix)
+	_bubble_issues += problems.size()
+	print("[screenshot_ui] petunjuk tombol: %s; masalah layout total: %d" % [
+		"OK" if problems.is_empty() else "MASALAH: " + ", ".join(problems), _bubble_issues])
+	SpeechBubble.touch_mode = false
+	ex._close_dialog()
+	ex.queue_free()
+	await get_tree().process_frame
+
+
+## Jeda di tengah ketikan dan voice: 2 detik tidak boleh bergerak, setelah
+## Jeda ditutup harus lanjut dari titik yang sama.
+func _check_pause_resume() -> void:
+	GameState.current_biome = "hujan"
+	var ex := (load("res://scenes/explore.tscn") as PackedScene).instantiate()
+	add_child(ex)
+	await _settle()
+	var b: SpeechBubble = ex._bubble
+
+	# 1) Voice petunjuk awal (diputar explore saat mulai).
+	await get_tree().create_timer(1.0).timeout
+	await _pause_case(ex, "petunjuk_awal", null)
+
+	# 2) Gelembung objek + voice objek.
+	AudioManager.stop_voice()
+	ex._player.global_position = Vector2(ex._object_tips[0].x - 170.0, 280.0)
+	await get_tree().create_timer(1.0).timeout
+	ex._close_dialog()
+	await _settle()
+	ex._open_dialog(0)
+	ex._replay_dialog_voice()
+	await get_tree().create_timer(1.0).timeout
+	await _pause_case(ex, "objek", b)
+	ex._close_dialog()
+	ex.queue_free()
+	await get_tree().process_frame
+
+
+func _pause_case(ex: Node, label: String, b: SpeechBubble) -> void:
+	var problems: PackedStringArray = []
+	if not AudioManager.is_voice_playing():
+		problems.append("voice tidak berjalan sebelum Jeda")
+	var v0 := AudioManager.voice_position()
+	var c0 := b.shown_characters() if b != null else 0.0
+	ex._set_paused(true)
+	await get_tree().create_timer(2.0).timeout
+	var v1 := AudioManager.voice_position()
+	var c1 := b.shown_characters() if b != null else 0.0
+	await _shot("bubble_jeda_" + label)
+	ex._set_paused(false)
+	await get_tree().create_timer(0.5).timeout
+	var v2 := AudioManager.voice_position()
+	var c2 := b.shown_characters() if b != null else 0.0
+	if absf(v1 - v0) > 0.1:
+		problems.append("voice bergerak saat Jeda (%.2f -> %.2f)" % [v0, v1])
+	if v2 < v1 or v2 - v1 > 0.8:
+		problems.append("voice tidak lanjut dari titik yang sama (%.2f -> %.2f)" % [v1, v2])
+	if not AudioManager.is_voice_playing() or AudioManager.is_voice_paused():
+		problems.append("voice tidak berjalan setelah Jeda ditutup")
+	if b != null:
+		if absf(c1 - c0) > 1.0:
+			problems.append("ketikan bergerak saat Jeda (%.1f -> %.1f)" % [c0, c1])
+		if c2 <= c1 or c2 - c1 > 20.0:
+			problems.append("ketikan tidak lanjut dari titik yang sama (%.1f -> %.1f)" % [c1, c2])
+	_bubble_issues += problems.size()
+	print("[screenshot_ui] Jeda %s: voice %.2f -> (2 dtk Jeda) %.2f -> (0,5 dtk lanjut) %.2f; huruf %.1f -> %.1f -> %.1f; %s" % [
+		label, v0, v1, v2, c0, c1, c2,
+		"OK" if problems.is_empty() else "MASALAH: " + ", ".join(problems)])
+
+
+## --only=bubble_keluar : Jeda di tengah voice, lalu "Keluar ke Peta". Voice
+## harus langsung berhenti. Game ditutup segera sesudahnya (scene berganti).
+func _check_bubble_leave() -> void:
+	GameState.current_biome = "hujan"
+	var ex := (load("res://scenes/explore.tscn") as PackedScene).instantiate()
+	add_child(ex)
+	await _settle()
+	await get_tree().create_timer(1.0).timeout
+	ex._set_paused(true)
+	var before := AudioManager.is_voice_playing()
+	ex._leave_to_map()
+	print("[screenshot_ui] keluar dari Jeda: voice sebelum %s, sesudah %s, masih dijeda %s -> %s" % [
+		before, AudioManager.is_voice_playing(), AudioManager.is_voice_paused(),
+		"OK" if before and not AudioManager.is_voice_playing() and not AudioManager.is_voice_paused() else "MASALAH"])
+	get_tree().quit()
+
+
+func _shot_bubble_biome(biome_id: String) -> void:
+	GameState.current_biome = biome_id
+	var ex := (load("res://scenes/explore.tscn") as PackedScene).instantiate()
+	add_child(ex)
+	await _settle()
+	var places := [["tengah", 0.0], ["kiri", 280.0], ["kanan", -280.0]]
+	for i in ex._object_tips.size():
+		var obj_x: float = ex._object_tips[i].x
+		for place in places:
+			var where: String = place[0]
+			var shot_name := "bubble_%s_obj%d_%s" % [biome_id, i + 1, where]
+			ex._player.global_position = Vector2(obj_x + float(place[1]), 280.0)
+			await get_tree().create_timer(1.0).timeout  # kamera menyusul pemain
+			ex._close_dialog()
+			await _settle()
+			ex._open_dialog(i)
+			AudioManager.stop_voice()  # voice sudah didengar/dihentikan: tidak pindah otomatis
+			var b: SpeechBubble = ex._bubble
+			if where == "tengah":
+				print("[screenshot_ui] %s: %d halaman, awal voice %s" % [
+					shot_name, b.page_count(), b.page_voice_starts()])
+				for p in b.pages():
+					print("    | %s" % p)
+				await get_tree().create_timer(0.5).timeout
+				await _shot(shot_name + "_mengetik")
+			b.advance()  # selesaikan ketikan halaman ini
+			await _settle()
+			_check_bubble(ex, shot_name)
+			await _shot(shot_name)
+			if where == "tengah":
+				for page in range(1, b.page_count()):
+					b.advance()  # halaman berikutnya
+					b.advance()  # selesaikan ketikan
+					await _settle()
+					_check_bubble(ex, "%s_hal%d" % [shot_name, page + 1])
+					await _shot("%s_hal%d" % [shot_name, page + 1])
+	if biome_id == "hujan":
+		await _check_bubble_voice(ex)
+	ex._close_dialog()
+	ex.queue_free()
+	await get_tree().process_frame
+
+
+func _check_bubble(ex: Node, shot_name: String) -> void:
+	var b: SpeechBubble = ex._bubble
+	var problems: PackedStringArray = []
+	var full: Rect2 = b.full_rect()
+	if not Rect2(0, 0, 640, 360).encloses(full):
+		problems.append("keluar layar %s" % full)
+	var box := Rect2(b.position, b.size)
+	for c in ex._hud.get_children():
+		if c == b or c == ex._hint_label or not (c is Control):
+			continue
+		var r := (c as Control).get_global_rect()
+		if r.size.x >= 640.0:
+			continue  # menu Jeda / layar penuh
+		if box.intersects(r):
+			problems.append("menimpa HUD %s %s" % [c.name, r])
+	if b.text_line_count() > SpeechBubble.MAX_LINES:
+		problems.append("teks %d baris" % b.text_line_count())
+	var obj: Vector2 = ex.get_viewport().get_canvas_transform() * ex._object_tips[ex._bubble_object]
+	var tip := b.tail_tip()
+	if absf(tip.x - obj.x) > 2.0 or tip.y < obj.y - 1.0 or tip.y > 330.0:
+		problems.append("ekor %s, objek %s" % [tip, obj])
+	_bubble_issues += problems.size()
+	print("[screenshot_ui] %s: kotak %s, ekor %s, objek %s, baris %d, hal %d/%d %s" % [
+		shot_name, box, tip, obj, b.text_line_count(), b.page_index() + 1, b.page_count(),
+		"OK" if problems.is_empty() else "MASALAH: " + ", ".join(problems)])
+
+
+## Uji perilaku voice di objek 1 Hutan Hujan (Meranti, 2 halaman).
+func _check_bubble_voice(ex: Node) -> void:
+	var b: SpeechBubble = ex._bubble
+	ex._player.global_position = Vector2(ex._object_tips[0].x, 280.0)
+	await get_tree().create_timer(1.0).timeout
+	ex._close_dialog()
+	await _settle()
+	ex._open_dialog(0)
+
+	# 1) Dengan voice: halaman pindah sendiri mengikuti voice.
+	ex._replay_dialog_voice()
+	var starts := b.page_voice_starts()
+	var t0 := Time.get_ticks_msec()
+	var changed_at := -1.0
+	while Time.get_ticks_msec() - t0 < 16000 and AudioManager.is_voice_playing():
+		await get_tree().process_frame
+		if changed_at < 0.0 and b.page_index() > 0:
+			changed_at = AudioManager.voice_position()
+	print("[screenshot_ui] voice otomatis: awal halaman %s, pindah pada voice %.2f dtk, driven setelah selesai %s" % [
+		starts, changed_at, b.is_voice_driven()])
+
+	# 2) Lompat: tekan lanjut di halaman 1 saat voice berjalan.
+	ex._replay_dialog_voice()
+	await get_tree().create_timer(1.0).timeout
+	b.advance()  # selesaikan ketikan
+	b.advance()  # halaman 2 -> voice dilompatkan
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("[screenshot_ui] lompat: halaman %d, voice di %.2f dtk (target %.2f), masih diputar %s" % [
+		b.page_index() + 1, AudioManager.voice_position(),
+		starts[1] if starts.size() > 1 else -1.0, AudioManager.is_voice_playing()])
+	AudioManager.stop_voice()
+
+	# 3) Efek Suara dimatikan: tidak pindah otomatis.
+	var idx := AudioServer.get_bus_index("Voice")
+	AudioServer.set_bus_mute(idx, true)
+	ex._replay_dialog_voice()
+	await get_tree().create_timer(starts[1] + 1.0 if starts.size() > 1 else 2.0).timeout
+	print("[screenshot_ui] voice bisu: driven %s, halaman %d (harus 1)" % [
+		b.is_voice_driven(), b.page_index() + 1])
+	await _shot("bubble_hujan_obj1_bisu_panah")
+	AudioManager.stop_voice()
+	AudioManager.apply_settings()
 
 
 func _shot_explore() -> void:

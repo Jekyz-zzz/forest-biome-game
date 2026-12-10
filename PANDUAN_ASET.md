@@ -118,9 +118,31 @@ Catatan:
   (diganti lewat `QUESTION_MARK_PATH` di `scripts/explore.gd`). Ukurannya
   diatur oleh `QUESTION_MARK_SIZE`; jika file tidak ada, dipakai lingkaran + "?"
   sebagai cadangan.
-- Popup info muncul otomatis saat pemain masuk area objek, dan hilang sendiri
-  saat pemain keluar area. Tidak ada tombol "Tutup"; pemain tetap bebas
-  berjalan. Masuk lagi ke area yang sama akan memunculkan popup kembali.
+- Popup info objek berbentuk **gelembung bicara** (`scripts/speech_bubble.gd`,
+  dibuat lewat kode, tidak ada node di scene). Muncul otomatis saat pemain masuk
+  area objek dan hilang saat keluar area. Tidak ada tombol "Tutup"; pemain tetap
+  bebas berjalan.
+  - **Gambar di kiri gelembung** = tekstur node `ArtSprite` milik objek
+    (`Props/<Biome>/<Objek>/ArtSprite`). Ganti gambar objek = gambar di gelembung
+    ikut berubah. Objek tanpa `ArtSprite` (mis. `TallGrass`) memakai huruf awal
+    nama sebagai placeholder.
+  - **Ujung ekor** menunjuk ke sisi atas `ArtSprite` (atau ColorRect tertinggi bila
+    tanpa gambar). Gelembung dijepit di dalam layar dan di bawah baris HUD.
+  - Teks maksimal 3 baris per halaman, dipecah per kalimat; nomor halaman `1/2`
+    di kiri bawah. Lanjut: klik/tap gelembung atau Enter/E.
+    Dengan voice over, ketikan dan pergantian halaman mengikuti voice; tanpa voice
+    (sudah didengar / Efek Suara mati) halaman hanya pindah saat ditekan.
+  - Petunjuk kanan bawah: `[E] Lewati` saat mengetik, `[E] Lanjut ▶` (kedip pelan)
+    bila masih ada halaman, hilang di halaman terakhir. Bila input terakhir berupa
+    sentuhan: "Ketuk untuk lewati / lanjut" tanpa ikon E (`SpeechBubble.touch_mode`).
+  - Tutorial sekali "Tekan E atau klik gelembung untuk lanjut" (sentuh: "Ketuk
+    gelembung untuk lanjut") saat gelembung pertama muncul; hilang setelah tekan
+    pertama dan dicatat di save (`bubble_tutorial_seen`, di-reset saat New Game).
+  - Menu Jeda menjeda ketikan dan voice over explore (objek, petunjuk, gerbang)
+    di posisinya; keluar ke peta / menu utama / Ulangi menghentikan voice.
+  - Ukuran, warna, dan kecepatan diatur di konstanta atas `speech_bubble.gd`
+    (`WIDTH`, `TEXT_SIZE` = 15 sama dengan teks soal kuis, `BG`, `TYPE_LEAD`, ...).
+  - Cek layout: `screenshot_ui --only=bubble` (cetak `masalah layout: N`, target 0).
 - **Menu Jeda** (explore dan semua mini-game): Lanjutkan, Ulangi, Keluar ke
   Peta, Menu Utama. Kedua tombol keluar memakai popup konfirmasi yang sama
   (`scripts/confirm_popup.gd`, tombol Ya / Batal). Esc/P saat konfirmasi

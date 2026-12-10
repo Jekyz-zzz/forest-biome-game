@@ -67,6 +67,9 @@ var coins := 0
 var equipped_card := ""
 var owned_cards: Dictionary = {}
 var settings := {"music": true, "sfx": true}
+## Tutorial "Tekan E atau klik gelembung untuk lanjut" di gelembung bicara
+## explore sudah dilihat. Save lama tanpa key ini = belum pernah.
+var bubble_tutorial_seen := false
 var biome_progress: Dictionary = {}
 var current_biome := "hujan"
 var last_run: Dictionary = {}
@@ -325,8 +328,17 @@ func new_game() -> void:
 	ending_shown = false
 	announced_map_stage = 0
 	announced_completed.clear()
+	bubble_tutorial_seen = false  # perangkat bisa dipakai bergantian
 	save_game()
 	coins_changed.emit(coins)
+
+
+## Dipanggil gelembung bicara explore setelah tekan pertama saat tutorial tampil.
+func mark_bubble_tutorial_seen() -> void:
+	if bubble_tutorial_seen:
+		return
+	bubble_tutorial_seen = true
+	save_game()
 
 
 func save_game() -> void:
@@ -341,6 +353,7 @@ func save_game() -> void:
 		"fertility": fertility,
 		"announced_map_stage": announced_map_stage,
 		"announced_completed": announced_completed,
+		"bubble_tutorial_seen": bubble_tutorial_seen,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -370,6 +383,7 @@ func load_game() -> void:
 
 	var loaded_settings: Dictionary = data.get("settings", {})
 	settings.merge(loaded_settings, true)
+	bubble_tutorial_seen = bool(data.get("bubble_tutorial_seen", false))
 
 	var loaded_progress: Dictionary = data.get("biome_progress", {})
 	biome_progress.clear()

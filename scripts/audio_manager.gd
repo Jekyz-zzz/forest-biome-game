@@ -79,6 +79,9 @@ var _loops: Dictionary = {}
 var _cache: Dictionary = {}
 ## Voice over yang sudah diputar otomatis di sesi ini (lihat play_voice_once).
 var _heard: Dictionary = {}
+## Voice over sedang dijeda (menu Jeda) dan posisinya saat dijeda.
+var _voice_paused := false
+var _voice_paused_at := 0.0
 
 
 func _ready() -> void:
@@ -233,6 +236,56 @@ func play_voice_once(id: StringName) -> void:
 
 func stop_voice() -> void:
 	_voice.stop()
+	_voice.stream_paused = false
+	_voice_paused = false
+
+
+## Jeda voice over di posisinya (menu Jeda). Lanjutkan dengan resume_voice().
+## Tidak berbuat apa-apa bila tidak ada voice yang diputar.
+func pause_voice() -> void:
+	if _voice_paused or not _voice.playing:
+		return
+	_voice_paused_at = _voice.get_playback_position()
+	_voice_paused = true
+	_voice.stream_paused = true
+
+
+## Lanjutkan voice over yang dijeda dari posisi yang sama.
+func resume_voice() -> void:
+	if not _voice_paused:
+		return
+	_voice_paused = false
+	_voice.stream_paused = false
+	if not _voice.playing:
+		_voice.play(_voice_paused_at)
+
+
+## true selama voice over berjalan atau sedang dijeda (belum selesai).
+func is_voice_playing() -> bool:
+	return _voice_paused or _voice.playing
+
+
+func is_voice_paused() -> bool:
+	return _voice_paused
+
+
+## Posisi voice over yang sedang diputar atau dijeda (detik).
+func voice_position() -> float:
+	if _voice_paused:
+		return _voice_paused_at
+	return _voice.get_playback_position() if _voice.playing else 0.0
+
+
+## Lompatkan voice over yang sedang diputar ke detik tertentu.
+func seek_voice(seconds: float) -> void:
+	if _voice.playing and not _voice_paused:
+		_voice.seek(maxf(seconds, 0.0))
+
+
+## true bila voice over tidak terdengar (toggle Efek Suara dimatikan).
+func is_voice_muted() -> bool:
+	var idx := AudioServer.get_bus_index("Voice")
+	return idx != -1 and AudioServer.is_bus_mute(idx)
 
 
 ## Panjang voice over dalam detik (0 kalau file tidak ada).
