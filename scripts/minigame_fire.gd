@@ -12,6 +12,13 @@ var _health_icons: Array[Control] = []
 var _decals: Node2D
 var _fire_proto: Node2D
 
+## Suara api (sfx/fire_loop): volume mengikuti jumlah api, dari FIRE_DB_MIN
+## (1 api) sampai FIRE_DB_MAX (FIRE_LOUDEST api atau lebih). Diam selama
+## filenya belum ada (lihat SFX_FALLBACKS di audio_manager.gd).
+const FIRE_DB_MIN := -18.0
+const FIRE_DB_MAX := 0.0
+const FIRE_LOUDEST := 8
+
 
 ## Ikon daun kecil untuk kesehatan hutan.
 class LeafIcon extends Control:
@@ -99,6 +106,7 @@ func _spawn_fire(x: float) -> void:
 	fire.input_event.connect(_on_fire_input.bind(fire))
 	add_child(fire)
 	_fires.append(fire)
+	_update_fire_sound()
 
 	var tw := create_tween().set_loops()
 	tw.set_trans(Tween.TRANS_SINE)
@@ -122,6 +130,8 @@ func _extinguish(fire: Area2D) -> void:
 	_puff(fire.position)
 	_fires.erase(fire)
 	fire.queue_free()
+	AudioManager.play_sfx(&"fire_extinguish")
+	_update_fire_sound()
 	_extinguished += 1
 	_collect_coin(2)
 
@@ -147,6 +157,7 @@ func _spread_fire(fire: Area2D) -> void:
 	var pos := fire.position
 	_fires.erase(fire)
 	fire.queue_free()
+	_update_fire_sound()
 
 	# bekas terbakar
 	var decal := UI.circle(16, Color(0.12, 0.1, 0.08, 0.75))
@@ -170,6 +181,23 @@ func _spread_fire(fire: Area2D) -> void:
 			break
 		var nx := clampf(pos.x + randf_range(-90.0, 90.0), 60.0, 580.0)
 		_spawn_fire(nx)
+
+
+func _update_fire_sound() -> void:
+	var count := _fires.size()
+	if count == 0 or _paused:
+		AudioManager.stop_loop(&"fire_loop")
+		return
+	var t := clampf(float(count - 1) / float(FIRE_LOUDEST - 1), 0.0, 1.0)
+	AudioManager.play_loop(&"fire_loop", lerpf(FIRE_DB_MIN, FIRE_DB_MAX, t))
+
+
+func _on_pause_opened() -> void:
+	AudioManager.stop_loop(&"fire_loop")
+
+
+func _on_pause_closed() -> void:
+	_update_fire_sound()
 
 
 func _update_health() -> void:

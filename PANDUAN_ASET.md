@@ -242,3 +242,43 @@ Cara lewat theme:
 - Sprite karakter (pemain, harimau, batu, kayu) tetap pixel art dan diskalakan
   dengan Nearest. Untuk hasil paling rata, pakai jendela 1280x720 (2x) atau
   fullscreen 1920x1080 (3x).
+
+## 11. Audio (`scripts/audio_manager.gd`, autoload `AudioManager`)
+
+File dicari lewat **ID = nama file tanpa ekstensi**. `.ogg`, `.wav`, dan `.mp3`
+sama-sama dikenali, jadi untuk mengganti suara cukup **timpa file dengan nama
+yang sama** (boleh beda format). Musik dan voice over sebaiknya `.ogg`, SFX
+pendek `.wav`. Nama file huruf kecil + garis bawah.
+
+| Folder | ID | Dipakai |
+|---|---|---|
+| `assets/audio/music/` | `bgm_hujan`, `bgm_sabana`, `bgm_mangrove` | explore, mini-game api/sampah, hasil; kuis memakai musik yang sama −6 dB |
+| | `bgm_runner` | mini-game runner (loop) |
+| `assets/audio/voice/` | `intro_1` … `intro_5` | 5 slide intro (durasi slide ikut panjang voice) |
+| | `petunjuk_awal` | awal explore, semua biome |
+| | `<biome>_<objek>` (key `"voice"` di `biome_data.gd`) | popup info objek: otomatis sekali per sesi, lalu lewat ikon suara |
+| | `<biome>_gerbang`, `<biome>_briefing` | popup gerbang, layar briefing |
+| `assets/audio/sfx/` | `ui_click` | semua tombol (otomatis) |
+| | `ui_popup`, `ui_modal`, `ui_toggle` | menu Jeda; konfirmasi + Setting; toggle suara |
+| | `jump`, `pickup` | lompat; koin mini-game |
+| | `card_equip`, `card_unequip` | pasang / lepas kartu (toko, popup kartu di briefing explore). Cadangan: `pickup` / `swoosh` |
+| | `buy`, `buy_fail` | beli berhasil / gagal (koin kurang, batas penuh). Cadangan: `pickup` / `quiz_wrong` |
+| | `fire_loop`, `fire_extinguish` | mini-game api: loop selama ada api (volume ikut jumlah api), api dipadamkan. Diam sampai file ada |
+| | `quiz_correct`, `quiz_wrong`, `star`, `card_get` | kuis, bintang hasil, dapat kartu |
+| | `activation` | peta: tahap naik / zona baru "Terselamatkan" |
+| | `jingle_kalah` | kalah mini-game, diputar maks. 3 dtk + fade out |
+| | `transition`, `appear_1`, `appear_2`, `notification` | belum dipakai (`swoosh` dipakai sebagai cadangan `card_unequip`) |
+
+- `bgm_sabana` mulai dan loop dari 29,3 dtk (`MUSIC_LOOP_START`, lewat `loop_offset`)
+  karena awal lagunya penuh suara hewan; file-nya sudah dipotong berakhir di 260,35 dtk.
+  Kalau file musik diganti, perbarui angka di `MUSIC_LOOP_START`.
+- Musik per scene diatur di `SCENE_MUSIC` (audio_manager.gd). Menu utama, intro,
+  peta, dan toko belum punya musik (menunggu `bgm_menu`, `bgm_map`).
+- Bus: **Music**, **SFX**, **Voice** (`default_bus_layout.tres`, volume bisa
+  diatur di tab Audio editor). Toggle Musik membisukan Music; toggle Efek Suara
+  membisukan SFX dan Voice. Tersimpan di save.
+- SFX yang filenya belum ada bisa diberi cadangan di `SFX_FALLBACKS` (audio_manager.gd);
+  `""` = diam tanpa warning. File asli otomatis dipakai begitu ditaruh di `assets/audio/sfx/`.
+- Bunyi klik tombol tertentu: `tombol.set_meta(&"sfx", &"pickup")`; `&""` = tanpa bunyi.
+- File yang tidak ditemukan muncul sebagai warning `[AudioManager] file audio tidak ditemukan`.
+- File mentah dari tim ada di `_audio_import/` (tidak di-commit, diabaikan Godot).
