@@ -267,9 +267,9 @@ func _paint(b: Button, bg: Color, border: Color) -> void:
 # ------------------------------------------------------------------- skor --
 
 ## Ambang persen benar untuk 1/2/3 bintang. Dengan 5 soal:
-## 0-1 benar = 0, 2 benar = 1, 3 benar = 2, 4-5 benar = 3 bintang.
+## 0-1 benar = 0 (belum lulus), 2-3 benar = 1, 4 benar = 2, 5 benar = 3 bintang.
 ## Banner dan pesan motivasi mengikuti jumlah bintang (0 bintang = DEFEAT).
-const STAR_THRESHOLDS: Array[float] = [40.0, 60.0, 80.0]
+const STAR_THRESHOLDS: Array[float] = [40.0, 80.0, 100.0]
 
 
 ## Layar skor memakai komponen bersama ResultBoard (scripts/result_board.gd).

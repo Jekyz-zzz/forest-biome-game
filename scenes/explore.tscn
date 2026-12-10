@@ -37,7 +37,7 @@ region = Rect2(0, 0, 1549, 588)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_sabana_03"]
 atlas = ExtResource("27_sabana_03")
-region = Rect2(0, 0, 1549, 484)
+region = Rect2(0, 0, 1549, 481)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_sabana_04"]
 atlas = ExtResource("28_sabana_04")
