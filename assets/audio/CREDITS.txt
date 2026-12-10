@@ -1,0 +1,10 @@
+Asal file audio Rimbana
+=======================
+
+Daftar nama file asli dari tim audio, dan nama barunya di game.
+Format: <nama di game>  <-  <nama file asli>
+
+SFX (assets/audio/sfx/)
+-----------------------
+card_equip.mp3    <-  Equipt Card.mp3     (pasang kartu power-up)
+card_unequip.mp3  <-  Unequipt card.mp3   (lepas kartu power-up)
