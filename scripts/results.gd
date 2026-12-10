@@ -32,6 +32,7 @@ func _ready() -> void:
 	tw.tween_interval(0.3)
 	tw.set_trans(Tween.TRANS_BACK)
 	tw.tween_property(star_img, "scale", Vector2.ONE, 0.45)
+	AudioManager.play_sfx(&"star", 0.4)  # saat bintang muncul
 
 	var coins_label := UI.label("Koin didapat: +0", 20, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(coins_label)

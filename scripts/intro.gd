@@ -66,6 +66,8 @@ func _play() -> void:
 			return
 		var slide: Dictionary = SLIDES[i]
 		_text.text = slide["text"]
+		var voice := StringName("intro_%d" % (i + 1))
+		AudioManager.play_voice(voice)
 		var tw_bg := create_tween()
 		if _uses_art():
 			tw_bg.tween_property(_bg, "art_modulate", bg_tint(slide), 1.2)
@@ -75,7 +77,7 @@ func _play() -> void:
 			_show_sprout()
 		var tw := create_tween()
 		tw.tween_property(_text, "modulate:a", 1.0, 0.7)
-		tw.tween_interval(float(slide["duration"]) - 1.4)
+		tw.tween_interval(slide_duration(slide, AudioManager.voice_length(voice)) - 1.4)
 		tw.tween_property(_text, "modulate:a", 0.0, 0.7)
 		await tw.finished
 	if not _finished:
@@ -88,6 +90,12 @@ func _play() -> void:
 ## Tanpa gambar, latar tetap memakai warna "bg" seperti semula.
 func _uses_art() -> bool:
 	return _bg is Placeholder and (_bg as Placeholder).art != null
+
+
+## Durasi slide = "duration", diperpanjang kalau voice over-nya lebih lama:
+## teks tetap tampil sampai voice selesai (+0,2 dtk), baru memudar 0,7 dtk.
+static func slide_duration(slide: Dictionary, voice_seconds: float) -> float:
+	return maxf(float(slide["duration"]), voice_seconds + 0.9)
 
 
 static func bg_tint(slide: Dictionary) -> Color:

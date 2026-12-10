@@ -72,6 +72,9 @@ func _ready() -> void:
 	_on_coins_changed(GameState.coins)
 
 	_check_notifications()
+	# Tahap peta naik / zona baru "Terselamatkan": bunyikan sekali setelah fade.
+	if GameState.take_map_news():
+		AudioManager.play_sfx(&"activation", 0.4)
 
 
 # ------------------------------------------------------------------- font --

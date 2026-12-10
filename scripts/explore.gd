@@ -18,6 +18,10 @@ const GATE_X := 3120.0
 const QUESTION_MARK_PATH := "res://assets/ui/icons/question_mark.png"
 const QUESTION_MARK_SIZE := 30.0
 
+## Ikon suara kecil di pojok kanan atas popup info objek (putar ulang voice over).
+const SPEAKER_ICON_PATH := "res://assets/ui/buttons/btn_speaker.png"
+const SPEAKER_ICON_SIZE := 16.0
+
 ## Kecepatan gulir tiap lapisan latar Sabana (01 paling belakang, 05 paling depan).
 ## Nilai = pecahan gerak kamera. Dibatasi <= 0.20 supaya dua salinan lapisan
 ## selalu cukup menutup layar tanpa sambungan terlihat.
@@ -44,6 +48,8 @@ var _hud: CanvasLayer
 var _dialog_panel: PanelContainer
 var _dialog_title: Label
 var _dialog_text: Label
+var _dialog_speaker: TextureButton
+var _dialog_voice := &""
 var _dialog_open := false
 var _dialog_tween: Tween
 var _active_object := -1
@@ -76,6 +82,7 @@ func _ready() -> void:
 	_build_objects()
 	_build_gate()
 	_build_hud()
+	AudioManager.play_voice(&"petunjuk_awal")
 
 
 func _process(_delta: float) -> void:
@@ -446,8 +453,32 @@ func _build_dialog() -> void:
 
 	_dialog_title = UI.label("", 18, Color("bdf2a0"))
 	v.add_child(_dialog_title)
+	_build_dialog_speaker()
 	_dialog_text = UI.label("", 14, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, 520)
 	v.add_child(_dialog_text)
+
+
+## Ikon suara ditempel di label judul (bukan di dalam VBox), jadi ukuran dan
+## susunan popup tidak berubah. Ikut tersembunyi/memudar bersama popup.
+func _build_dialog_speaker() -> void:
+	_dialog_speaker = TextureButton.new()
+	_dialog_speaker.texture_normal = load(SPEAKER_ICON_PATH) as Texture2D
+	_dialog_speaker.ignore_texture_size = true
+	_dialog_speaker.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_dialog_speaker.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_dialog_speaker.offset_left = -SPEAKER_ICON_SIZE
+	_dialog_speaker.offset_right = 0.0
+	_dialog_speaker.offset_top = 2.0
+	_dialog_speaker.offset_bottom = 2.0 + SPEAKER_ICON_SIZE
+	_dialog_speaker.tooltip_text = "Dengarkan lagi"
+	_dialog_speaker.set_meta(&"sfx", &"")  # tanpa bunyi klik, langsung voice over
+	_dialog_speaker.pressed.connect(_replay_dialog_voice)
+	_dialog_title.add_child(_dialog_speaker)
+
+
+func _replay_dialog_voice() -> void:
+	if _dialog_open and _dialog_voice != &"":
+		AudioManager.play_voice(_dialog_voice)
 
 
 func _open_dialog(index: int) -> void:
@@ -458,6 +489,14 @@ func _open_dialog(index: int) -> void:
 	var obj: Dictionary = data["objects"][index]
 	_dialog_title.text = String(obj["name"])
 	_dialog_text.text = String(obj["text"])
+	# Voice over otomatis hanya saat popup objek ini muncul pertama kali di
+	# sesi ini; setelahnya lewat ikon suara.
+	if index != _active_object:
+		AudioManager.stop_voice()
+		_dialog_voice = StringName(obj.get("voice", ""))
+		_dialog_speaker.visible = AudioManager.has_voice(_dialog_voice)
+		if _dialog_speaker.visible:
+			AudioManager.play_voice_once(_dialog_voice)
 	_active_object = index
 	_dialog_open = true
 	_refresh_bubbles()
@@ -477,6 +516,7 @@ func _open_dialog(index: int) -> void:
 
 func _close_dialog() -> void:
 	_active_object = -1
+	AudioManager.stop_voice()
 	_dialog_open = false
 	_refresh_bubbles()
 	if _dialog_panel == null or not _dialog_panel.visible:
@@ -553,6 +593,7 @@ func _open_gate_popup() -> void:
 	UI.center_control(box)
 	_hud.add_child(box)
 	_gate_popup = box
+	AudioManager.play_voice(StringName(biome_id + "_gerbang"))
 
 	var v := UI.vbox(14)
 	box.add_child(v)
@@ -575,6 +616,7 @@ func _on_ready_pressed(dim: CanvasItem, box: CanvasItem) -> void:
 
 
 func _close_gate_popup(dim: CanvasItem, box: CanvasItem) -> void:
+	AudioManager.stop_voice()
 	dim.queue_free()
 	box.queue_free()
 	_gate_popup = null
@@ -591,6 +633,7 @@ func _open_briefing() -> void:
 	UI.center_control(box)
 	_hud.add_child(box)
 	_briefing = box
+	AudioManager.play_voice(StringName(biome_id + "_briefing"))
 
 	var v := UI.vbox(10)
 	box.add_child(v)
@@ -630,6 +673,7 @@ func _start_minigame() -> void:
 
 
 func _close_briefing(dim: CanvasItem, box: CanvasItem) -> void:
+	AudioManager.stop_voice()
 	dim.queue_free()
 	box.queue_free()
 	_briefing = null
@@ -694,6 +738,7 @@ func _open_card_picker() -> void:
 	v.add_child(buttons)
 	if not GameState.owned_cards.is_empty() and GameState.equipped_card != "":
 		var unequip := UI.button("Lepas kartu", 13, Vector2(140, 30))
+		unequip.set_meta(&"sfx", &"")  # bunyi card_unequip di _on_unequip
 		unequip.pressed.connect(_on_unequip.bind(dim, box))
 		buttons.add_child(unequip)
 
@@ -719,6 +764,7 @@ func _make_card_row(card_id: String, picker_dim: CanvasItem, picker_box: CanvasI
 	var equipped := GameState.equipped_card == card_id
 	var btn := UI.button("Terpasang" if equipped else "Pasang", 12, Vector2(90, 28))
 	btn.disabled = equipped
+	btn.set_meta(&"sfx", &"")  # bunyi diputar di _on_card_equip
 	btn.pressed.connect(_on_card_equip.bind(card_id, picker_dim, picker_box))
 	row.add_child(btn)
 	return row
@@ -726,15 +772,18 @@ func _make_card_row(card_id: String, picker_dim: CanvasItem, picker_box: CanvasI
 
 func _on_card_equip(card_id: String, picker_dim: CanvasItem, picker_box: CanvasItem) -> void:
 	if GameState.equipped_card != "" and GameState.equipped_card != card_id:
+		AudioManager.play_sfx(&"ui_click")  # baru membuka konfirmasi ganti
 		_confirm_replace_card(card_id, picker_dim, picker_box)
 		return
 	GameState.equip_card(card_id)
+	AudioManager.play_sfx(&"card_equip")
 	_refresh_slot()
 	_close_popup(picker_dim, picker_box)
 
 
 func _on_unequip(picker_dim: CanvasItem, picker_box: CanvasItem) -> void:
 	GameState.equip_card("")
+	AudioManager.play_sfx(&"card_unequip")
 	_refresh_slot()
 	_close_popup(picker_dim, picker_box)
 
@@ -753,6 +802,7 @@ func _confirm_replace_card(card_id: String, picker_dim: CanvasItem, picker_box: 
 		15, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 330
 	))
 	var yes := UI.button("Ganti", 14)
+	yes.set_meta(&"sfx", &"")  # bunyi card_equip di _do_replace_card
 	yes.pressed.connect(_do_replace_card.bind(card_id, dim, box, picker_dim, picker_box))
 	v.add_child(yes)
 	var no := UI.button("Batal", 14)
@@ -768,6 +818,7 @@ func _do_replace_card(
 	picker_box: CanvasItem
 ) -> void:
 	GameState.equip_card(card_id)
+	AudioManager.play_sfx(&"card_equip")
 	_refresh_slot()
 	_close_popup(dim, box)
 	_close_popup(picker_dim, picker_box)
@@ -788,6 +839,8 @@ func _set_paused(paused: bool) -> void:
 		or (_briefing != null and is_instance_valid(_briefing))
 	):
 		return
+	if paused and not _paused:
+		AudioManager.play_sfx(&"ui_popup")
 	_paused = paused
 	if _pause_menu == null:
 		_pause_menu = _build_pause_menu()

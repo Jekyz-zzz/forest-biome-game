@@ -129,6 +129,7 @@ func _game_tick(delta: float) -> void:
 	var want_jump := Input.is_action_just_pressed("jump") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if want_jump and _player.is_on_floor():
 		_player.velocity.y = jump_velocity
+		AudioManager.play_sfx(&"jump")
 
 	# Harimau merayap makin cepat.
 	var creep := tiger_creep_base + tiger_creep_bonus * progress

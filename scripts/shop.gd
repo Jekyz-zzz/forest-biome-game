@@ -186,6 +186,7 @@ func _make_item_row(item: Dictionary) -> Control:
 	right.add_child(price)
 	var buy := UI.button("Maks" if full else "Beli", 12, Vector2(66, 24))
 	buy.disabled = full
+	buy.set_meta(&"sfx", &"")  # bunyi buy / buy_fail diputar di _on_buy
 	buy.pressed.connect(_on_buy.bind(item))
 	right.add_child(buy)
 	row.add_child(right)
@@ -197,6 +198,7 @@ func _on_buy(item: Dictionary) -> void:
 	var item_id := String(item["id"])
 	var max_count := GameState.purchase_max(item_id)
 	if not GameState.can_purchase(item_id, 1):
+		AudioManager.play_sfx(&"buy_fail")
 		_show_toast("Batas %s sudah penuh (%d/%d)." % [
 			String(item["name"]), GameState.purchase_count(item_id), max_count,
 		])
@@ -205,6 +207,7 @@ func _on_buy(item: Dictionary) -> void:
 
 	var price := int(item["price"])
 	if not GameState.spend_coins(price):
+		AudioManager.play_sfx(&"buy_fail")
 		_show_toast("Koin belum cukup. Selamatkan hutan dulu, ya!")
 		_shake_coins()
 		return
@@ -212,10 +215,12 @@ func _on_buy(item: Dictionary) -> void:
 	# Catat bibit/pupuk supaya peta makin hijau. Kalau gagal, kembalikan koin.
 	if not GameState.record_purchase(item_id):
 		GameState.add_coins(price)
+		AudioManager.play_sfx(&"buy_fail")
 		_show_toast("Batas pembelian sudah penuh.")
 		_refresh_items()
 		return
 
+	AudioManager.play_sfx(&"buy")
 	_refresh_items()
 	var card_id := GameState.random_card_id()
 	GameState.add_card(card_id)
@@ -275,6 +280,7 @@ func _make_card_row(card_id: String, count: int) -> Control:
 	var equipped := GameState.equipped_card == card_id
 	var btn := UI.button("Lepas" if equipped else "Pasang", 11, Vector2(0, 24))
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.set_meta(&"sfx", &"")  # bunyi card_equip / card_unequip di _on_equip
 	btn.pressed.connect(_on_equip.bind(card_id))
 	col.add_child(btn)
 
@@ -284,9 +290,11 @@ func _make_card_row(card_id: String, count: int) -> Control:
 func _on_equip(card_id: String) -> void:
 	if GameState.equipped_card == card_id:
 		GameState.equip_card("")
+		AudioManager.play_sfx(&"card_unequip")
 		_show_toast("Kartu dilepas dari slot.")
 	else:
 		GameState.equip_card(card_id)
+		AudioManager.play_sfx(&"card_equip")
 		var card: Dictionary = GameState.CARDS.get(card_id, {})
 		_show_toast("%s terpasang." % String(card.get("name", card_id)))
 	_refresh_cards()
@@ -296,6 +304,7 @@ func _on_equip(card_id: String) -> void:
 
 func _show_reveal(card_id: String) -> void:
 	var card: Dictionary = GameState.CARDS.get(card_id, {})
+	AudioManager.play_sfx(&"card_get", 0.2)
 
 	var dim := UI.dim(Color(0, 0, 0, 0.75))
 	add_child(dim)
