@@ -283,6 +283,40 @@ func change_scene(scene_path: String) -> void:
 
 # ------------------------------------------------------------------- save --
 
+## True kalau pemain sudah punya progres yang layak dilanjutkan.
+## Pengaturan suara saja tidak dihitung sebagai progres.
+func has_progress() -> bool:
+	if coins > 0 or not owned_cards.is_empty():
+		return true
+	if fertilizer_used > 0 or fertility > 0:
+		return true
+	for item_id in purchase_counts:
+		if int(purchase_counts[item_id]) > 0:
+			return true
+	for biome_id in biome_progress:
+		var p: Dictionary = biome_progress[biome_id]
+		if bool(p.get("saved", false)) or bool(p.get("quiz_done", false)):
+			return true
+	return false
+
+
+## Mulai permainan baru: hapus semua progres, tapi pertahankan pengaturan suara.
+func new_game() -> void:
+	coins = 0
+	equipped_card = ""
+	owned_cards.clear()
+	biome_progress.clear()
+	current_biome = "hujan"
+	last_run = {}
+	purchase_counts = {"meranti": 0, "kompos": 0, "super": 0}
+	fertilizer_used = 0
+	fertility = 0
+	pending_map_toast = ""
+	ending_shown = false
+	save_game()
+	coins_changed.emit(coins)
+
+
 func save_game() -> void:
 	var data := {
 		"coins": coins,

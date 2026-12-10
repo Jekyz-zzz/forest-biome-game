@@ -163,6 +163,85 @@ func _on_credits_hover(b: Button, on: bool) -> void:
 # ------------------------------------------------------------------ aksi ----
 
 func _on_start() -> void:
+	if GameState.has_progress():
+		_open_start_choice()
+	else:
+		GameState.change_scene("res://scenes/intro.tscn")
+
+
+## Popup saat pemain menekan PLAY tapi sudah punya progres tersimpan.
+func _open_start_choice() -> void:
+	var dim := UI.dim()
+	add_child(dim)
+	var box := UI.panel_box(Vector2(340, 0))
+	UI.center_control(box)
+	add_child(box)
+
+	var v := UI.vbox(12)
+	box.add_child(v)
+	v.add_child(_popup_title("LANJUTKAN?"))
+
+	v.add_child(UI.label(
+		"Progres permainan ditemukan. Lanjutkan perjalananmu atau mulai dari awal?",
+		14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 300
+	))
+
+	var cont := UI.button("Lanjutkan", 16)
+	cont.pressed.connect(_continue_game.bind(dim, box))
+	v.add_child(cont)
+
+	var restart := UI.button("Mulai Baru", 16)
+	restart.pressed.connect(_confirm_new_game.bind(dim, box))
+	v.add_child(restart)
+
+	var cancel := UI.button("Batal", 16)
+	cancel.pressed.connect(_close_popup.bind(dim, box))
+	v.add_child(cancel)
+
+
+## Lanjutkan save lama: langsung ke peta, intro tidak diputar ulang.
+func _continue_game(dim: CanvasItem, box: CanvasItem) -> void:
+	dim.queue_free()
+	box.queue_free()
+	GameState.change_scene("res://scenes/map.tscn")
+
+
+func _confirm_new_game(dim: CanvasItem, box: CanvasItem) -> void:
+	dim.queue_free()
+	box.queue_free()
+	_open_new_game_confirm()
+
+
+## Konfirmasi kedua sebelum menghapus progres.
+func _open_new_game_confirm() -> void:
+	var dim := UI.dim()
+	add_child(dim)
+	var box := UI.panel_box(Vector2(360, 0))
+	UI.center_control(box)
+	add_child(box)
+
+	var v := UI.vbox(12)
+	box.add_child(v)
+	v.add_child(_popup_title("MULAI BARU?"))
+
+	v.add_child(UI.label(
+		"Semua progres (koin, kartu, dan bioma yang diselamatkan) akan dihapus. Pengaturan suara tetap disimpan.",
+		14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 320
+	))
+
+	var yes := UI.button("Ya, Mulai Baru", 16)
+	yes.pressed.connect(_start_new_game.bind(dim, box))
+	v.add_child(yes)
+
+	var cancel := UI.button("Batal", 16)
+	cancel.pressed.connect(_close_popup.bind(dim, box))
+	v.add_child(cancel)
+
+
+func _start_new_game(dim: CanvasItem, box: CanvasItem) -> void:
+	dim.queue_free()
+	box.queue_free()
+	GameState.new_game()
 	GameState.change_scene("res://scenes/intro.tscn")
 
 
