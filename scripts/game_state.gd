@@ -469,12 +469,16 @@ func mark_biome_saved(biome_id: String) -> void:
 	save_game()
 
 
-func mark_quiz_done(biome_id: String, score_percent: float) -> void:
+## Catat hasil kuis. Skor terbaik selalu dicatat; kuis baru dihitung selesai
+## kalau `passed` (minimal 1 bintang, aturan di quiz.gd). quiz_done hanya
+## pernah dinyalakan, tidak pernah dimatikan, jadi progres lama tidak dicabut.
+func mark_quiz_done(biome_id: String, score_percent: float, passed := true) -> void:
 	var p := get_progress(biome_id)
-	p["quiz_done"] = true
+	if passed:
+		p["quiz_done"] = true
 	p["quiz_best"] = maxf(float(p["quiz_best"]), score_percent)
 	save_game()
-	if not all_biomes_completed():
+	if passed and not all_biomes_completed():
 		pending_map_toast = "Satu hutan telah pulih. Hutan lain menunggu uluran tanganmu."
 
 

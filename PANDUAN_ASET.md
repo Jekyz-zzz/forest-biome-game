@@ -196,6 +196,29 @@ konstanta `TOTAL_TRASH` di `scripts/minigame_trash.gd`.
 | `shop.tscn` | `Background/Base`, `Background/Shelves/Shelf1..4`, `Background/Leaves/Leaf1..9`, `Background/Glow`. |
 | `results.tscn` | `Background`, `ConfettiLeaf` (prototipe konfeti; diduplikasi saat hasil tampil). |
 
+### Layar skor kuis (`scripts/quiz.gd`, `_show_score()`)
+
+Dibangun lewat kode (tidak ada node di `quiz.tscn`), memakai gambar di `assets/ui/results/`.
+Ganti gambar dengan **menimpa file bernama sama**.
+
+| File | Dipakai untuk |
+| --- | --- |
+| `result_bg.png` | latar hutan buram, menutupi layar tanpa gepeng, digelapkan 30% |
+| `result_banner_menang.png` / `result_banner_kalah.png` | banner VICTORY (1-3 bintang) / DEFEAT (0 bintang) |
+| `result_board.png` | papan kayu; bintang + baris SKOR/TERBAIK ditulis di area kertas |
+| `stars_0.png` … `stars_3.png` | rating dari 5 soal: 0-1 benar = 0, 2 = 1, 3 = 2, 4-5 = 3 (`STAR_THRESHOLDS` 40/60/80%) |
+| `btn_retry.png`, `btn_home.png`, `btn_next.png` | Ulangi Kuis, Kembali ke Peta, Lanjut (sekarang juga ke peta) |
+
+- **0 bintang = kalah**: banner DEFEAT, tombol Lanjut disembunyikan, muncul syarat lulus
+  ("Jawab minimal N soal…"). Kuis baru dihitung selesai (zona "Terselamatkan") kalau
+  minimal 1 bintang; skor terbaik tetap dicatat (`GameState.mark_quiz_done(..., passed)`).
+- Gambar harus **PNG transparan** (latar di luar tombol/papan tidak boleh putih).
+- `stars_1.png` saat ini **sementara**, dibuat dari stars_0 + stars_3 (tengah emas). Timpa dengan versi final.
+- Angka dan label memakai Kavoon. Posisi/ukuran diatur konstanta di atas `_show_score()`:
+  `BANNER_W`, `BOARD_H`, `BOARD_Y`, `PAPER_RECT` (area kertas dalam pecahan gambar papan),
+  `STARS_H`, `MESSAGE_Y`, `BUTTON_SIZE`, `HOME_BUTTON_SIZE`, `BUTTON_CENTER_Y`.
+- Cek tampilan: `tools/screenshot_ui.tscn -- --only=quiz` (hasil `ui_<tag>_quiz_score_<N>benar.png`).
+
 ### Toko (`scripts/shop.gd`)
 
 Toko sekarang **satu halaman** dengan tiga item:
