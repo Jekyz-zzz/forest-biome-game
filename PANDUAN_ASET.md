@@ -194,7 +194,42 @@ konstanta `TOTAL_TRASH` di `scripts/minigame_trash.gd`.
 | `intro.tscn` | `Background`, `Sprout/Stem`, `Sprout/LeafL`, `Sprout/LeafR`, `StoryText`, `SkipButton`. |
 | `quiz.tscn` | `Background/Base`, `Background/Rays/Ray1..5`, `Background/Leaves/Leaf1..10`, `Background/Shade`. Warna di-tint sesuai biome. |
 | `shop.tscn` | `Background/Base`, `Background/Shelves/Shelf1..4`, `Background/Leaves/Leaf1..9`, `Background/Glow`. |
-| `results.tscn` | `Background`, `ConfettiLeaf` (prototipe konfeti; diduplikasi saat hasil tampil). |
+| `results.tscn` | `Background` (tertutup latar `ResultBoard`), `ConfettiLeaf` (prototipe konfeti; diduplikasi saat menang). |
+
+### Layar hasil: kuis dan mini-game (komponen `scripts/result_board.gd`)
+
+Satu komponen `ResultBoard` dipakai layar skor kuis (`quiz.gd`, `_show_score()`) dan layar hasil
+mini-game (`results.gd`). Dibangun lewat kode (tidak ada node baru di `.tscn`), memakai gambar di
+`assets/ui/results/`. Ganti gambar dengan **menimpa file bernama sama**.
+
+| File | Dipakai untuk |
+| --- | --- |
+| `result_bg.png` | latar hutan buram, menutupi layar tanpa gepeng, digelapkan 30% |
+| `result_banner_menang.png` / `result_banner_kalah.png` | banner VICTORY / DEFEAT |
+| `result_board.png` | papan kayu; bintang + baris nilai (+ catatan kecil) ditulis di area kertas |
+| `stars_0.png` … `stars_3.png` | rating 0-3 bintang |
+| `btn_retry.png`, `btn_home.png`, `btn_next.png` | ulangi, ke peta, lanjut |
+
+**Kuis:** baris SKOR/TERBAIK. Bintang dari 5 soal: 0-1 benar = 0, 2 = 1, 3 = 2, 4-5 = 3
+(`STAR_THRESHOLDS` 40/60/80% di `quiz.gd`). **0 bintang = kalah**: banner DEFEAT, tombol Lanjut
+disembunyikan, muncul syarat lulus ("Jawab minimal N soal…"). Kuis baru dihitung selesai kalau
+minimal 1 bintang; skor terbaik tetap dicatat (`GameState.mark_quiz_done(..., passed)`).
+Lanjut = ke peta.
+
+**Mini-game:** baris "KOIN +n" (dianimasikan naik) + catatan bonus kartu bila ada. Menang: banner
+menang, bintang 1-3 sesuai aturan tiap mini-game, konfeti. Gagal: banner kalah, 0 bintang, KOIN +0,
+dua baris pesan ("Hampir! Hutan masih butuh kamu." / "Kamu tetap bisa lanjut ke kuis."), musik
+berhenti + jingle kalah. Tombol: ulangi (main ulang mini-game), rumah (peta), lanjut (kuis), juga
+saat gagal. Koin dan status "saved" tetap hanya saat menang (`minigame_base._finish`).
+
+- Gambar harus **PNG transparan** (latar di luar tombol/papan tidak boleh putih).
+- `stars_1.png` saat ini **sementara**, dibuat dari stars_0 + stars_3 (tengah emas). Timpa dengan versi final.
+- Pesan di bawah papan: maksimal 2 baris; baris 2 berwarna kuning dan tombol otomatis turun sedikit.
+- Angka dan label memakai Kavoon. Posisi/ukuran diatur konstanta di atas `result_board.gd`:
+  `BANNER_W`, `BOARD_H`, `BOARD_Y`, `PAPER_RECT` (area kertas dalam pecahan gambar papan),
+  `STARS_H`, `MESSAGE_Y`, `BUTTON_SIZE`, `HOME_BUTTON_SIZE`, `BUTTON_CENTER_Y`.
+- Cek tampilan: `tools/screenshot_ui.tscn -- --only=quiz,results`
+  (hasil `ui_<tag>_quiz_score_<N>benar.png`, `ui_<tag>_results_1..3/bonus/kalah.png`).
 
 ### Toko (`scripts/shop.gd`)
 

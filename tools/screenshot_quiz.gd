@@ -63,6 +63,13 @@ func _ready() -> void:
 	await _settle()
 	_check(q, "layar skor")
 	await _shot("quiz_score")
+	# Layar kalah (0 bintang): 2 tombol + baris syarat lulus.
+	q._correct = 1
+	q._show_score()
+	await get_tree().create_timer(1.2).timeout
+	await _settle()
+	_check(q, "layar skor kalah")
+	await _shot("quiz_score_kalah")
 
 	print("[screenshot_quiz] selesai, masalah layout: %d" % _problems)
 	get_tree().quit()
@@ -91,7 +98,11 @@ func _shot(shot_name: String) -> void:
 ## Laporkan kontrol yang keluar layar atau lebih kecil dari ukuran minimumnya.
 func _check(quiz: Control, where: String) -> void:
 	var bottom := 0.0
-	for c in _all_controls(quiz._content):
+	var controls := _all_controls(quiz._content)
+	# Layar skor dibangun di lapisan terpisah (ScoreLayer).
+	if quiz._score_layer != null:
+		controls.append_array(_all_controls(quiz._score_layer))
+	for c in controls:
 		if not c.is_visible_in_tree():
 			continue
 		var r := c.get_global_rect()

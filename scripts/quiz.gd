@@ -33,6 +33,9 @@ var _content: CenterContainer
 var _bar_fill: ColorRect
 var _after_box: VBoxContainer
 var _option_buttons: Array[Button] = []
+## Lapisan layar skor (latar hutan, banner, papan, tombol). Full-rect di atas
+## latar kuis biasa; dihapus lagi oleh _clear_content() saat kuis diulang.
+var _score_layer: Control
 
 
 func _ready() -> void:
@@ -69,6 +72,9 @@ func _clear_content() -> void:
 		child.queue_free()
 	_option_buttons.clear()
 	_after_box = null
+	if _score_layer != null:
+		_score_layer.queue_free()
+		_score_layer = null
 
 
 func _centered(btn: Button) -> Button:
@@ -260,60 +266,70 @@ func _paint(b: Button, bg: Color, border: Color) -> void:
 
 # ------------------------------------------------------------------- skor --
 
+## Ambang persen benar untuk 1/2/3 bintang. Dengan 5 soal:
+## 0-1 benar = 0, 2 benar = 1, 3 benar = 2, 4-5 benar = 3 bintang.
+## Banner dan pesan motivasi mengikuti jumlah bintang (0 bintang = DEFEAT).
+const STAR_THRESHOLDS: Array[float] = [40.0, 60.0, 80.0]
+
+
+## Layar skor memakai komponen bersama ResultBoard (scripts/result_board.gd).
 func _show_score() -> void:
 	_clear_content()
 
 	var total := _questions.size()
 	var pct := float(_correct) / float(total) * 100.0
+	# Ambil skor terbaik sebelum disimpan; max() supaya tetap benar walau
+	# penyimpanan dilewati (mis. alat screenshot).
+	var best := maxf(float(GameState.get_progress(biome_id)["quiz_best"]), pct)
+	# Kuis baru dihitung selesai (biome terselamatkan) kalau minimal 1 bintang.
+	var stars := _star_count(_correct, total)
+	var passed := stars > 0
 	if not _scored:
 		_scored = true
-		GameState.mark_quiz_done(biome_id, pct)
+		GameState.mark_quiz_done(biome_id, pct, passed)
 
-	var box := UI.panel_box(Vector2(460, 0))
-	_content.add_child(box)
+	var messages := [_tier_message(stars)]
+	# Layar kalah: syarat lulus, dihitung dari ambang 1 bintang dan jumlah soal.
+	if not passed:
+		var need := ceili(STAR_THRESHOLDS[0] / 100.0 * float(total) - 0.001)
+		messages.append("Jawab minimal %d soal dengan benar untuk menyelamatkan hutan ini." % need)
 
-	var v := UI.vbox(10)
-	box.add_child(v)
+	# Tombol: ulangi | rumah (peta) | lanjut. Setelah kuis, langkah berikutnya
+	# dalam alur game adalah peta, jadi "lanjut" juga ke peta. Saat kalah,
+	# tombol lanjut disembunyikan: tersisa ulangi dan rumah.
+	var buttons := [
+		ResultBoard.retry_button(_start_quiz, "Ulangi Kuis"),
+		ResultBoard.home_button(_leave),
+	]
+	if passed:
+		buttons.append(ResultBoard.next_button(_leave))
 
-	v.add_child(UI.title("Kuis Selesai!", 24))
-	v.add_child(UI.label(
-		"Skor kamu: %d%%" % int(round(pct)),
-		20, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER
-	))
-
-	var star_count := 1
-	if pct >= 90.0:
-		star_count = 3
-	elif pct >= 70.0:
-		star_count = 2
-
-	var rating := UI.star_rating(star_count, 56)
-	v.add_child(rating)
-	var star_img := rating.get_node("Stars") as Control
-	star_img.scale = Vector2.ZERO
-	var tw := create_tween()
-	tw.tween_interval(0.2)
-	tw.set_trans(Tween.TRANS_BACK)
-	tw.tween_property(star_img, "scale", Vector2.ONE, 0.4)
-
-	v.add_child(UI.label(
-		_tier_message(pct),
-		14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 400
-	))
-
-	var to_map := _centered(UI.button("Kembali ke Peta", 17, Vector2(190, 42)))
-	to_map.pressed.connect(_leave)
-	v.add_child(to_map)
-
-	var retry := _centered(UI.button("Ulangi Kuis", 14, Vector2(150, 32)))
-	retry.pressed.connect(_start_quiz)
-	v.add_child(retry)
+	var rb := ResultBoard.new()
+	rb.name = "ScoreLayer"
+	rb.setup(passed, stars, [
+		["SKOR", "%d%%" % int(round(pct))],
+		["TERBAIK", "%d%%" % int(round(best))],
+	], messages, buttons)
+	_score_layer = rb
+	add_child(rb)
 
 
-func _tier_message(pct: float) -> String:
-	if pct >= 80.0:
+## Jumlah bintang (0-3) menurut STAR_THRESHOLDS. Hanya untuk tampilan:
+## progres menyimpan persen (quiz_best), bukan bintang.
+func _star_count(correct: int, total: int) -> int:
+	var pct := float(correct) / float(maxi(total, 1)) * 100.0
+	var stars := 0
+	for threshold in STAR_THRESHOLDS:
+		if pct + 0.001 >= threshold:
+			stars += 1
+	return stars
+
+
+## Pesan motivasi mengikuti bintang: 3 / 1-2 / 0.
+func _tier_message(stars: int) -> String:
+	if stars >= 3:
 		return "Luar biasa! Kamu penjaga hutan sejati."
-	if pct >= 50.0:
+	if stars >= 1:
 		return "Bagus! Sedikit lagi jadi ahlinya."
 	return "Jangan menyerah, rimba menunggu kamu belajar lagi."
 
