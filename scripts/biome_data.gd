@@ -26,14 +26,17 @@ const BIOMES := {
 		"objects": [
 			{
 				"name": "Pohon Meranti",
+				"voice": "hujan_meranti",  # assets/audio/voice/hujan_meranti.ogg
 				"text": "Aku menjulang tinggi di tanah yang basah, hangat, dan lembap sepanjang tahun. Hujan nyaris tak pernah berhenti menyapuku, dan di bawah teduhku, ribuan kehidupan tumbuh.",
 			},
 			{
 				"name": "Harimau Sumatera",
+				"voice": "hujan_harimau",  # assets/audio/voice/hujan_harimau.ogg
 				"text": "Aku penjaga rimba yang hanya hidup di Sumatera. Setiap jejakku menandakan hutan ini masih sehat. Jika rumahku hilang, aku pun ikut lenyap.",
 			},
 			{
 				"name": "Rafflesia arnoldii",
+				"voice": "hujan_rafflesia",  # assets/audio/voice/hujan_rafflesia.ogg
 				"text": "Aku bunga terbesar di dunia, tumbuh di rimba yang menjadi paru-paru dunia. Hutan ini menyaring udara dan menyimpan napas bagi kita semua.",
 			},
 		],
@@ -101,14 +104,17 @@ const BIOMES := {
 		"objects": [
 			{
 				"name": "Pohon Akasia",
+				"voice": "sabana_akasia",  # assets/audio/voice/sabana_akasia.ogg
 				"text": "Aku berdiri di tanah yang dilanda kemarau panjang dan kering. Siang hari terik membakar, tapi teduhku jadi tempat berlindung bagi siapa pun yang lelah.",
 			},
 			{
 				"name": "Komodo",
+				"voice": "sabana_komodo",  # assets/audio/voice/sabana_komodo.ogg
 				"text": "Aku penguasa padang di Nusa Tenggara Timur. Langkahku lambat, tapi aku tahu padang ini adalah satu-satunya rumahku.",
 			},
 			{
 				"name": "Rumput Gajah",
+				"voice": "sabana_rumput_gajah",  # assets/audio/voice/sabana_rumput_gajah.ogg
 				"text": "Aku makanan bagi para mamalia dan herbivora besar. Selama aku tumbuh, padang ini tetap menjadi habitat bagi mereka.",
 			},
 		],
@@ -171,14 +177,17 @@ const BIOMES := {
 		"objects": [
 			{
 				"name": "Bakau Merah",
+				"voice": "mangrove_bakau_merah",  # assets/audio/voice/mangrove_bakau_merah.ogg
 				"text": "Aku tumbuh di antara panas, lembap, dan angin laut yang kencang. Air pasang datang dan pergi tiap hari, tapi akarku tetap kokoh menahan semuanya.",
 			},
 			{
 				"name": "Bekantan",
+				"voice": "mangrove_bekantan",  # assets/audio/voice/mangrove_bekantan.ogg
 				"text": "Aku hanya hidup di hutan bakau Kalimantan. Dahan-dahan ini rumahku, tempat bermain, sekaligus tempat aku mencari makan.",
 			},
 			{
 				"name": "Pohon Api-api",
+				"voice": "mangrove_api_api",  # assets/audio/voice/mangrove_api_api.ogg
 				"text": "Bersama saudara-saudaraku, kami menjadi benteng pantai. Kami meredam ombak dan menahan abrasi agar daratan tidak ikut hanyut.",
 			},
 		],

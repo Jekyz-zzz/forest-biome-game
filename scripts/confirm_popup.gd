@@ -39,4 +39,5 @@ static func open(parent: Node, message: String, on_yes: Callable) -> Control:
 	no.pressed.connect(root.queue_free)
 
 	parent.add_child(root)
+	AudioManager.play_sfx(&"ui_modal")
 	return root

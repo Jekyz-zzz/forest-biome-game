@@ -198,9 +198,11 @@ func _on_answer(chosen: int, btn: Button) -> void:
 	var feedback: Label
 	if chosen == correct:
 		_correct += 1
+		AudioManager.play_sfx(&"quiz_correct")
 		feedback = UI.label("Tepat sekali!", 15, Color("bdf2a0"))
 		_paint(btn, COLOR_RIGHT_BG, COLOR_RIGHT_BORDER)
 	else:
+		AudioManager.play_sfx(&"quiz_wrong")
 		feedback = UI.label("Belum tepat, yuk ingat lagi.", 15, UI.RED)
 		_paint(btn, COLOR_WRONG_BG, COLOR_WRONG_BORDER)
 		_paint(_option_buttons[correct], COLOR_RIGHT_BG, COLOR_RIGHT_BORDER)

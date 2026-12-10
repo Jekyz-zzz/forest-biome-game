@@ -186,6 +186,7 @@ func _make_item_row(item: Dictionary) -> Control:
 	right.add_child(price)
 	var buy := UI.button("Maks" if full else "Beli", 12, Vector2(66, 24))
 	buy.disabled = full
+	buy.set_meta(&"sfx", &"pickup")  # ganti bunyi klik bawaan
 	buy.pressed.connect(_on_buy.bind(item))
 	right.add_child(buy)
 	row.add_child(right)
@@ -296,6 +297,7 @@ func _on_equip(card_id: String) -> void:
 
 func _show_reveal(card_id: String) -> void:
 	var card: Dictionary = GameState.CARDS.get(card_id, {})
+	AudioManager.play_sfx(&"card_get", 0.2)
 
 	var dim := UI.dim(Color(0, 0, 0, 0.75))
 	add_child(dim)

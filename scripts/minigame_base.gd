@@ -142,6 +142,7 @@ func _update_hud() -> void:
 func _collect_coin(amount := 1) -> void:
 	run_coins += amount
 	_update_hud()
+	AudioManager.play_sfx(&"pickup")
 
 
 func _show_floating_text(text: String, color := Color("ffe9a8")) -> void:
@@ -217,6 +218,10 @@ func _finish(won: bool, stars := 1, score := 0.0) -> void:
 func _show_game_over() -> void:
 	_game_over_open = true
 	_pause_menu = null
+	# Sementara: 3 detik pertama sfx/jingle_kalah (fade out lewat kode).
+	# Kalau Opak mengirim efek gagal pendek, cukup timpa file-nya.
+	AudioManager.stop_music(0.3)
+	AudioManager.play_jingle(&"jingle_kalah", 3.0)
 
 	var dim := UI.dim(Color(0, 0, 0, 0.75))
 	_hud_layer.add_child(dim)
@@ -263,6 +268,8 @@ func _leave_to_main_menu() -> void:
 func _set_paused(paused: bool) -> void:
 	if _game_over_open or _leaving:
 		return
+	if paused and not _paused:
+		AudioManager.play_sfx(&"ui_popup")
 	_paused = paused
 	if _pause_menu == null:
 		_pause_menu = _build_pause_menu()
