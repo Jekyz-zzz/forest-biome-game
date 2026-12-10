@@ -233,11 +233,31 @@ func _shot_quiz() -> void:
 	await get_tree().process_frame
 
 
+## Toko dalam 3 keadaan: awal (sesuai save), satu item penuh (Super Pupuk
+## 2/2), dan koin besar (9999). Nilai hanya diubah di memori lalu
+## dikembalikan; tidak ada yang disimpan.
 func _shot_shop() -> void:
+	var saved_coins := GameState.coins
+	var saved_counts: Dictionary = GameState.purchase_counts.duplicate()
+
+	await _shot_shop_state("shop")
+
+	GameState.purchase_counts["super"] = GameState.purchase_max("super")
+	await _shot_shop_state("shop_item_penuh")
+	GameState.purchase_counts = saved_counts.duplicate()
+
+	GameState.coins = 9999
+	await _shot_shop_state("shop_koin_9999")
+
+	GameState.coins = saved_coins
+	GameState.purchase_counts = saved_counts
+
+
+func _shot_shop_state(shot_name: String) -> void:
 	var shop := (load("res://scenes/shop.tscn") as PackedScene).instantiate()
 	add_child(shop)
 	await _settle()
-	await _shot("shop")
+	await _shot(shot_name)
 	shop.queue_free()
 	await get_tree().process_frame
 
