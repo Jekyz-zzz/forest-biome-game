@@ -134,7 +134,8 @@ Node yang bisa diedit:
 
 | Node | Fungsi |
 | --- | --- |
-| `Placeholders/Sky`, `Ground`, `Moss`, `BgTrees` | Latar hutan, tanah, lumut, dan pohon belakang. |
+| `Placeholders/Parallax` | Latar bergulir otomatis: parallax Hutan Hujan 3 lapis (`Base`, lalu `BG_Decor`, `Middle_Decor`, `Foreground` dari `assets/ui/screens/`, sama seperti explore). Tiap lapisan punya `A`/`B`; `B` dicerminkan, dan salinan ketiga `A2` ditambahkan script saat main. Selama node ini ada, `Sky` (start.png) dan `BgTrees` disembunyikan. Hapus node ini untuk kembali ke latar diam. |
+| `Placeholders/Sky`, `Ground`, `Moss`, `BgTrees` | Latar diam lama (cadangan bila `Parallax` tidak ada), tanah, lumut, dan pohon belakang. |
 | `Placeholders/TigerPrototype` | Bentuk harimau (diduplikasi saat game berjalan). Gambar: `assets/sprites/minigames/hujan/challenge_tiger.png`. |
 | `Placeholders/RockPrototype`, `LogPrototype` | Bentuk rintangan batu dan kayu. Gambar: `assets/sprites/minigames/hujan/challenge_rock.png` dan `challenge_log.png`. |
 | `PlayerStart`, `TigerStart`, `ObstacleSpawn` | Marker posisi awal pemain, harimau, dan munculnya rintangan. |
@@ -155,6 +156,7 @@ Inspector root **MinigameRunner**:
 | `ground_top` | Posisi permukaan tanah (mengikuti `GroundCollision` saat mulai). |
 | `obstacle_collision_size` | Ukuran kotak collision rintangan. |
 | `base_speed`, `max_speed_bonus` | Kecepatan lari awal dan tambahannya. |
+| `parallax_factors` | Kecepatan gulir tiap lapisan `Parallax`, sebagai pecahan dari kecepatan lari (default BG_Decor 0.12, Middle_Decor 0.30, Foreground 0.55). Latar berhenti saat Jeda, game over, selesai, dan kartu Freeze. |
 | `tiger_creep_base`, `tiger_creep_bonus` | Kecepatan harimau mendekat. |
 | `jump_velocity` | Kekuatan lompat (makin negatif makin tinggi). |
 
