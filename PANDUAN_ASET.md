@@ -109,6 +109,10 @@ Catatan:
 
 - Objek dialog (3 per biome) dibuat dari data di `scripts/biome_data.gd`; posisi
   x-nya diatur lewat `GameState`/`biome_data` dan area dialog.
+- Ikon tanda tanya di atas objek memakai `assets/ui/icons/question_mark.png`
+  (diganti lewat `QUESTION_MARK_PATH` di `scripts/explore.gd`). Ukurannya
+  diatur oleh `QUESTION_MARK_SIZE`; jika file tidak ada, dipakai lingkaran + "?"
+  sebagai cadangan.
 - Popup info muncul otomatis saat pemain masuk area objek, dan hilang sendiri
   saat pemain keluar area. Tidak ada tombol "Tutup"; pemain tetap bebas
   berjalan. Masuk lagi ke area yang sama akan memunculkan popup kembali.
@@ -152,7 +156,7 @@ Inspector root **MinigameRunner**:
 | `Placeholders/Sky`, `Sun`, `Hills/Hill1..4` | Langit, matahari, dan bukit sabana. |
 | `Placeholders/SabanaHills`, `SabanaMiddle`, `SabanaAcacias`, `DryGrass` | Lapisan latar Sabana dari `assets/sprites/backgrounds/01..05` (versi diam, tanpa parallax). |
 | `Placeholders/Soil`, `Tufts/Tuft*` | Tanah kering dan rumpun rumput. |
-| `Placeholders/FirePrototype` | Bentuk api (`Glow` + `Flame` AnimatedSprite2D), diduplikasi saat api muncul. |
+| `Placeholders/FirePrototype` | Bentuk api (`Flame` AnimatedSprite2D), diduplikasi saat api muncul. |
 | `Placeholders/Decals` | Tempat bekas terbakar ditambahkan saat game berjalan. |
 
 Ganti nyala api lewat spritesheet `assets/sprites/minigames/fire_sheet.png`
