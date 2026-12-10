@@ -218,11 +218,14 @@ func _shot_quiz() -> void:
 	await get_tree().create_timer(0.5).timeout
 	await _settle()
 	await _shot("quiz_answered")
-	q._correct = 4
+	# Layar skor per jumlah benar (dari 5): 0-1 = 0 bintang (DEFEAT),
+	# 2 = 1, 3 = 2, 4-5 = 3 bintang (VICTORY).
 	q._scored = true  # cegah mark_quiz_done()/save
-	q._show_score()
-	await get_tree().create_timer(1.2).timeout
-	await _shot("quiz_score")
+	for correct in [0, 1, 2, 3, 4, 5]:
+		q._correct = correct
+		q._show_score()
+		await get_tree().create_timer(1.2).timeout
+		await _shot("quiz_score_%dbenar" % correct)
 	q.queue_free()
 	await get_tree().process_frame
 
