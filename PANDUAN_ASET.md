@@ -60,6 +60,8 @@ Catatan:
 | Yang ingin diubah | Caranya |
 | --- | --- |
 | Gambar latar peta | Pilih node **Map** → Inspector → **Background** → *Load* gambar, atau timpa `assets/placeholders/map_background.png`. |
+| Font UI peta | `assets/fonts/Kavoon-Regular.ttf`, diatur lewat `MAP_FONT_PATH` di `scripts/map.gd`. |
+| Ikon koin | Timpa `assets/ui/icons/coin.png` (otomatis dipusatkan di kotak 20×20). |
 | Posisi zona | Pilih **Zones/ZoneHujan**, **ZoneSabana**, atau **ZoneMangrove** → drag di viewport. |
 | Ukuran zona | Tarik handle, atau atur `offset_left/top/right/bottom`. |
 | Gambar zona | Pilih zona → properti **Art** → *Load*, atau timpa `assets/placeholders/zone_hujan.png`, `zone_sabana.png`, `zone_mangrove.png`. |
@@ -95,8 +97,8 @@ Semua latar, pohon, dan properti biome adalah node ColorRect di bawah
 | `Soil`, `GroundTop`, `Water` | Tanah, permukaan tanah, dan air (khusus mangrove). |
 | `GroundArt/Sabana` | Tanah bertekstur (`tiles/figma/tile_top_middle.png`, diulang sepanjang level, ikut bergulir). Tambah child bernama `Hujan`/`Mangrove` untuk bioma lain; `GroundTop` otomatis disembunyikan bila ada. |
 | `GroundArt/Hujan` | Tanah 3 potong `tiles/ground_hujan_left/mid/right.png` (satuan anak = piksel gambar, skala di node `Hujan`). `Left` di awal level, `MidClip/Mid` diulang (texture repeat) 36x, `Right` di akhir setelah gerbang. `MidClip` memotong 12 baris teratas dan menutupi 24 kolom terakhir `Left` agar tidak muncul garis di sambungan. Garis rumput (baris 80 gambar) = permukaan collision y=324. |
-| `Backdrop/Hujan` | Latar diam hutan tropis (`assets/ui/screens/start.png`, CanvasLayer di belakang dunia). |
-| `Backdrop/Sabana/01..05` | Parallax Sabana 5 lapis: `01 Sky 1.png` (paling belakang), `02 Distant hills 1.png`, `03 Middle savanna 2.png`, `04 Foreground acacias 2.png`, `05 Near grasses 2.png` (paling depan). Tiap lapisan punya dua salinan `A`/`B`; `B` dicerminkan agar sambungan mulus. Kecepatan gulir diatur di `PARALLAX_FACTORS` (`scripts/explore.gd`). |
+| `Backdrop/Hujan/BG_Decor`, `Middle_Decor`, `Foreground` | Parallax Hutan Hujan 3 lapis dari `assets/ui/screens/BG_Decor 1.png`, `Middle_Decor 1.png`, dan `Foreground 1.png` (urutan belakang → depan). Tiap lapisan punya salinan `A`/`B`; `B` dicerminkan agar sambungan mulus. Kecepatan gulir diatur di `HUJAN_PARALLAX_FACTORS` (`scripts/explore.gd`). |
+| `Backdrop/Sabana/01..05` | Parallax Sabana 5 lapis: `01 Sky 1.png` (paling belakang), `02 Distant hills 1.png`, `03 Middle savanna 2.png`, `04 Foreground acacias 2.png`, `05 Near grasses 2.png` (paling depan). Tiap lapisan punya dua salinan `A`/`B`; `B` dicerminkan agar sambungan mulus. Tepi kanan gambar dipotong 3 px lewat `AtlasTexture` di scene supaya tidak muncul garis gelap di sambungan. Kecepatan gulir diatur di `PARALLAX_FACTORS` (`scripts/explore.gd`). |
 | `Mist/Mist1..6` | Kabut tipis. |
 | `Decor/Decor01..14` | Pohon latar belakang (`Trunk`, `Canopy`, `Grass`). Satu set dipakai untuk semua biome dan di-tint otomatis. |
 | `Props/Hujan`, `Props/Sabana`, `Props/Mangrove` | Properti khas tiap biome. Hanya grup biome aktif yang ditampilkan. |
@@ -120,10 +122,16 @@ Node yang bisa diedit:
 | Node | Fungsi |
 | --- | --- |
 | `Placeholders/Sky`, `Ground`, `Moss`, `BgTrees` | Latar hutan, tanah, lumut, dan pohon belakang. |
-| `Placeholders/TigerPrototype` | Bentuk harimau (diduplikasi saat game berjalan). |
-| `Placeholders/RockPrototype`, `LogPrototype` | Bentuk rintangan batu dan kayu. |
+| `Placeholders/TigerPrototype` | Bentuk harimau (diduplikasi saat game berjalan). Gambar: `assets/sprites/minigames/hujan/challenge_tiger.png`. |
+| `Placeholders/RockPrototype`, `LogPrototype` | Bentuk rintangan batu dan kayu. Gambar: `assets/sprites/minigames/hujan/challenge_rock.png` dan `challenge_log.png`. |
 | `PlayerStart`, `TigerStart`, `ObstacleSpawn` | Marker posisi awal pemain, harimau, dan munculnya rintangan. |
 | `GroundCollision` | Collision tanah. Geser Y-nya untuk mengubah permukaan tanah. |
+
+**Mengganti aset tantangan:** timpa langsung ketiga file di
+`assets/sprites/minigames/hujan/` (`challenge_tiger.png`, `challenge_rock.png`,
+`challenge_log.png`) tanpa mengubah nama. Ukuran gambar akan diskalakan mengikuti
+kotak `Body` pada prototipe; ubah `offset_*` node `Body` bila rasio gambar baru
+berbeda.
 
 Inspector root **MinigameRunner**:
 
@@ -144,11 +152,14 @@ Inspector root **MinigameRunner**:
 | `Placeholders/Sky`, `Sun`, `Hills/Hill1..4` | Langit, matahari, dan bukit sabana. |
 | `Placeholders/SabanaHills`, `SabanaMiddle`, `SabanaAcacias`, `DryGrass` | Lapisan latar Sabana dari `assets/sprites/backgrounds/01..05` (versi diam, tanpa parallax). |
 | `Placeholders/Soil`, `Tufts/Tuft*` | Tanah kering dan rumpun rumput. |
-| `Placeholders/FirePrototype` | Bentuk api (`Glow`, `Flame`, `Inner`), diduplikasi saat api muncul. |
+| `Placeholders/FirePrototype` | Bentuk api (`Glow` + `Flame` AnimatedSprite2D), diduplikasi saat api muncul. |
 | `Placeholders/Decals` | Tempat bekas terbakar ditambahkan saat game berjalan. |
 
-Geser `FirePrototype` untuk mengubah bentuk api; skala api tumbuh otomatis
-seiring waktu. Ikon kesehatan hutan digambar oleh skrip (`LeafIcon`).
+Ganti nyala api lewat spritesheet `assets/sprites/minigames/fire_sheet.png`
+(grid 4×2, 8 frame). Urutan frame dan kecepatan animasi ada di
+`assets/sprites/minigames/fire_frames.tres`; node `Flame` memakai animasi
+`burn`. Geser `FirePrototype` untuk mengubah posisi api; skalanya tumbuh
+otomatis seiring waktu. Ikon kesehatan hutan digambar oleh skrip (`LeafIcon`).
 
 ## 7. Mini-game Sampah (`scenes/minigame_trash.tscn`)
 
@@ -191,6 +202,8 @@ pupuk**. Semua area memakai satu jenis bibit yang sama.
 
 - **Menu utama** memakai `assets/fonts/MagicSound.ttf`. Ukuran 12 dipilih agar
   teks SETTING muat di badan papan penunjuk arah.
+- **Peta** memakai `assets/fonts/Kavoon-Regular.ttf` lewat theme lokal di
+  `scripts/map.gd`, jadi scene lain tidak ikut berubah.
 - **UI lain** memakai theme global `assets/ui_theme.tres`.
 
 Cara cepat mengganti font seluruh UI:

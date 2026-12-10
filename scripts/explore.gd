@@ -24,6 +24,13 @@ const PARALLAX_FACTORS := {
 	"05": 0.20,
 }
 
+## Kecepatan gulir lapisan latar Hutan Hujan (belakang -> depan).
+const HUJAN_PARALLAX_FACTORS := {
+	"BG_Decor": 0.03,
+	"Middle_Decor": 0.08,
+	"Foreground": 0.15,
+}
+
 var biome_id := "hujan"
 var data: Dictionary
 
@@ -66,25 +73,34 @@ func _process(_delta: float) -> void:
 	_update_parallax()
 
 
-## Menggeser 5 lapisan latar Sabana lebih lambat dari kamera sehingga tampak
-## berlapis. Tiap lapisan punya dua salinan (A normal, B dicerminkan) agar
-## sambungan tetap mulus saat bergulir.
+## Menggeser lapisan latar lebih lambat dari kamera sehingga tampak berlapis.
+## Berlaku untuk Sabana (5 lapis) dan Hutan Hujan (3 lapis). Tiap lapisan punya
+## dua salinan (A normal, B dicerminkan) agar sambungan tetap mulus.
 func _update_parallax() -> void:
-	if biome_id != "sabana":
-		return
-	var sabana := get_node_or_null("Backdrop/Sabana") as Node2D
-	if sabana == null:
+	var root: Node2D = null
+	var factors: Dictionary = {}
+	match biome_id:
+		"sabana":
+			root = get_node_or_null("Backdrop/Sabana") as Node2D
+			factors = PARALLAX_FACTORS
+		"hujan":
+			root = get_node_or_null("Backdrop/Hujan") as Node2D
+			factors = HUJAN_PARALLAX_FACTORS
+		_:
+			return
+	if root == null:
 		return
 	var cam := get_viewport().get_camera_2d()
 	if cam == null:
 		return
 	var view_w := get_viewport_rect().size.x
 	var scroll := maxf(0.0, cam.get_screen_center_position().x - view_w * 0.5)
-	for layer in sabana.get_children():
+	for layer in root.get_children():
 		if layer is not Node2D:
 			continue
-		var key := str(layer.name).substr(0, 2)
-		var factor: float = PARALLAX_FACTORS.get(key, 0.0)
+		var key := str(layer.name)
+		# Sabana memakai nama "01".."05", Hujan memakai nama lapisan penuh.
+		var factor: float = float(factors.get(key, factors.get(key.substr(0, 2), 0.0)))
 		(layer as Node2D).position.x = -scroll * factor
 
 

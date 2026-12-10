@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/minigame_fire.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/placeholder.gd" id="2_ph"]
@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/02 Distant hills 1.png" id="5_hills"]
 [ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/03 Middle savanna 2.png" id="6_middle"]
 [ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/04 Foreground acacias 2.png" id="7_acacias"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/minigames/fire_frames.tres" id="8_fire_frames"]
 
 [node name="MinigameFire" type="Node2D"]
 script = ExtResource("1")
@@ -263,20 +264,11 @@ mouse_filter = 2
 color = Color(1, 0.6, 0.2, 0.25)
 script = ExtResource("2_ph")
 
-[node name="Flame" type="ColorRect" parent="Placeholders/FirePrototype"]
-offset_left = -14.0
-offset_top = -44.0
-offset_right = 14.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(0.8863, 0.3451, 0.1333, 1)
-script = ExtResource("2_ph")
-
-[node name="Inner" type="ColorRect" parent="Placeholders/FirePrototype"]
-offset_left = -7.0
-offset_top = -28.0
-offset_right = 7.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(1, 0.702, 0.2784, 1)
-script = ExtResource("2_ph")
+[node name="Flame" type="AnimatedSprite2D" parent="Placeholders/FirePrototype"]
+centered = false
+offset = Vector2(-72, -190)
+scale = Vector2(0.24, 0.24)
+texture_filter = 0
+sprite_frames = ExtResource("8_fire_frames")
+animation = &"burn"
+autoplay = "burn"

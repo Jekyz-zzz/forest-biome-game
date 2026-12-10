@@ -37,18 +37,18 @@ const CARDS := {
 		"color": Color("4fc3f7"),
 	},
 	"freeze10": {
-		"name": "Kartu Freeze 10 Detik",
-		"desc": "Waktu berhenti 10 detik di awal permainan.",
+		"name": "Kartu Freeze 7 Detik",
+		"desc": "Waktu berhenti 7 detik di awal permainan.",
 		"color": Color("0277bd"),
 	},
 	"protect1": {
 		"name": "Kartu Perlindungan 1x Hit",
-		"desc": "Kebal dari satu serangan.",
+		"desc": "Menahan satu serangan.",
 		"color": Color("ffb74d"),
 	},
 	"invincible": {
-		"name": "Kartu Invincible",
-		"desc": "Kebal sepanjang permainan.",
+		"name": "Kartu Tameng 2x",
+		"desc": "Menahan dua serangan pertama.",
 		"color": Color("f06292"),
 	},
 	"coin2x": {
@@ -546,11 +546,11 @@ func random_card_id() -> String:
 	## Kartu acak dengan bobot (semakin langka bobotnya kecil).
 	var weighted := {
 		"freeze5": 22,
-		"freeze10": 12,
-		"protect1": 18,
+		"freeze10": 14,
+		"protect1": 20,
 		"coin15": 20,
-		"coin2x": 16,
-		"invincible": 12,
+		"coin2x": 14,
+		"invincible": 10,
 	}
 	var total := 0
 	for card_id in weighted:
