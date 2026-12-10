@@ -255,15 +255,6 @@ script = ExtResource("2_ph")
 [node name="FirePrototype" type="Node2D" parent="Placeholders"]
 position = Vector2(320, 324)
 
-[node name="Glow" type="ColorRect" parent="Placeholders/FirePrototype"]
-offset_left = -26.0
-offset_top = -52.0
-offset_right = 26.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(1, 0.6, 0.2, 0.25)
-script = ExtResource("2_ph")
-
 [node name="Flame" type="AnimatedSprite2D" parent="Placeholders/FirePrototype"]
 centered = false
 offset = Vector2(-72, -190)

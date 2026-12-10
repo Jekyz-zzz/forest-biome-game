@@ -13,6 +13,11 @@ const LEVEL_LENGTH := 3400.0
 const GROUND_TOP := 324.0
 const GATE_X := 3120.0
 
+## Tanda tanya di atas objek yang bisa diperiksa. Ganti file ini untuk memakai
+## ikon lain; gambar otomatis dipusatkan dan diskalakan ke QUESTION_MARK_SIZE.
+const QUESTION_MARK_PATH := "res://assets/ui/icons/question_mark.png"
+const QUESTION_MARK_SIZE := 30.0
+
 ## Kecepatan gulir tiap lapisan latar Sabana (01 paling belakang, 05 paling depan).
 ## Nilai = pecahan gerak kamera. Dibatasi <= 0.20 supaya dua salinan lapisan
 ## selalu cukup menutup layar tanpa sambungan terlihat.
@@ -291,6 +296,14 @@ func _apply_decor() -> void:
 
 # ---------------------------------------------------------------- objek 3x --
 
+## Muat ikon tanda tanya kalau file-nya ada; kalau tidak, kembalikan null
+## supaya pemanggil memakai gambar cadangan (lingkaran + "?").
+func _question_mark_texture() -> Texture2D:
+	if not ResourceLoader.exists(QUESTION_MARK_PATH):
+		return null
+	return load(QUESTION_MARK_PATH) as Texture2D
+
+
 func _build_objects() -> void:
 	var props := _ph("Props") as Node2D
 	if props == null:
@@ -299,6 +312,7 @@ func _build_objects() -> void:
 	if group == null:
 		return
 
+	var badge_tex := _question_mark_texture()
 	var index := 0
 	for obj in group.get_children():
 		if not (obj is Node2D):
@@ -308,10 +322,19 @@ func _build_objects() -> void:
 		# Tanda tanya kecil di atas objek.
 		var bubble := Node2D.new()
 		bubble.position = Vector2(pos.x, pos.y - 175)
-		bubble.add_child(UI.circle(11, Color("f4c542")))
-		var q := UI.label("?", 15, Color("5a4210"), HORIZONTAL_ALIGNMENT_CENTER)
-		q.position = Vector2(-6, -9)
-		bubble.add_child(q)
+		if badge_tex != null:
+			var icon := Sprite2D.new()
+			icon.texture = badge_tex
+			icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			var longest := maxf(maxf(badge_tex.get_width(), badge_tex.get_height()), 1.0)
+			var s := QUESTION_MARK_SIZE / longest
+			icon.scale = Vector2(s, s)
+			bubble.add_child(icon)
+		else:
+			bubble.add_child(UI.circle(11, Color("f4c542")))
+			var q := UI.label("?", 15, Color("5a4210"), HORIZONTAL_ALIGNMENT_CENTER)
+			q.position = Vector2(-6, -9)
+			bubble.add_child(q)
 		add_child(bubble)
 		_question_bubbles.append(bubble)
 
