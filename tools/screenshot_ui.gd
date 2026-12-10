@@ -353,10 +353,115 @@ func _shot_runner() -> void:
 	await _settle()
 	await get_tree().create_timer(3.5).timeout
 	await _shot("runner_play")
+	await _shot_runner_scroll(mg)
 	await _shot_pause_and_confirm(mg, "runner")
+	await _shot_runner_seams(mg)
 	# Gagal mini-game kini membuka layar hasil (lihat _shot_results: results_kalah).
 	mg.queue_free()
 	await get_tree().process_frame
+
+
+## Posisi x tiap lapisan parallax runner, untuk dicetak ke konsol.
+func _parallax_positions(mg: Node) -> String:
+	var root := mg.get_node_or_null("Placeholders/Parallax") as Node2D
+	if root == null:
+		return "(tanpa Parallax)"
+	var parts: PackedStringArray = []
+	for layer in root.get_children():
+		if layer is Node2D:
+			parts.append("%s=%.1f" % [layer.name, (layer as Node2D).position.x])
+	return " ".join(parts)
+
+
+## Latar runner: 4 frame berurutan saat berlari (posisi harus berubah),
+## lalu 2 frame saat Jeda (posisi harus tetap).
+func _shot_runner_scroll(mg: Node) -> void:
+	for i in 4:
+		await _shot("runner_scroll_%d" % (i + 1))
+		print("[screenshot_ui] runner_scroll_%d speed=%.1f %s" % [i + 1, mg._speed, _parallax_positions(mg)])
+		await get_tree().create_timer(0.2).timeout
+	mg._set_paused(true)
+	for i in 2:
+		await get_tree().create_timer(0.5).timeout
+		await _shot("runner_paused_%d" % (i + 1))
+		print("[screenshot_ui] runner_paused_%d %s" % [i + 1, _parallax_positions(mg)])
+	mg._set_paused(false)
+	await get_tree().create_timer(0.3).timeout
+	print("[screenshot_ui] runner_resumed %s" % _parallax_positions(mg))
+
+
+## Uji sambungan loop: game dihentikan, lalu sambungan A|B (lapisan di -320)
+## dan B|A2 (lapisan di -960) tiap lapisan diletakkan di tengah layar (x=320).
+## Dicetak: selisih warna kolom di sambungan vs rata-rata kolom sekitarnya.
+func _shot_runner_seams(mg: Node) -> void:
+	var root := mg.get_node_or_null("Placeholders/Parallax") as Node2D
+	if root == null:
+		return
+	mg.set_process(false)
+	for child in mg.get_children():
+		if child is CanvasItem and child.name != "Placeholders":
+			(child as CanvasItem).visible = false
+		elif child is CanvasLayer:
+			(child as CanvasLayer).visible = false
+	for child in mg.get_node("Placeholders").get_children():
+		(child as CanvasItem).visible = child == root
+	var layers: Array[Node2D] = []
+	for layer in root.get_children():
+		if layer is Node2D:
+			layers.append(layer)
+	# "Semua" = komposit; lalu tiap lapisan sendiri (lapisan lain disembunyikan).
+	var cases: Array = [["semua", layers]]
+	for layer in layers:
+		cases.append([str(layer.name), [layer]])
+	for c in cases:
+		for layer in layers:
+			layer.visible = (c[1] as Array).has(layer)
+		for seam in [["AB", -320.0], ["BA2", -960.0]]:
+			for layer in layers:
+				layer.position.x = seam[1]
+			await _settle()
+			var shot_name := "runner_seam_%s_%s" % [c[0], seam[0]]
+			await _shot(shot_name)
+			var img := get_viewport().get_texture().get_image()
+			print("[screenshot_ui] %s %s" % [shot_name, _seam_score(img)])
+			if c[0] == "semua":
+				_save_seam_zoom(img, shot_name + "_zoom")
+
+
+## Selisih warna antara dua kolom piksel bersebelahan tepat di sambungan
+## (x desain 320), dibandingkan rata-rata pasangan kolom di sekitarnya.
+func _seam_score(img: Image) -> String:
+	var scale := img.get_width() / 640.0
+	var sx := int(round(320.0 * scale))
+	var y0 := int(20.0 * scale)
+	var y1 := int(318.0 * scale)
+	var col_diff := func(x: int) -> float:
+		var d := 0.0
+		for y in range(y0, y1):
+			var p := img.get_pixel(x - 1, y)
+			var q := img.get_pixel(x, y)
+			d += absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b)
+		return d / float(y1 - y0)
+	var seam: float = col_diff.call(sx)
+	var around := 0.0
+	var n := 0
+	for off in [-12, -8, -4, 4, 8, 12]:
+		around += col_diff.call(sx + off)
+		n += 1
+	return "sambungan=%.4f sekitar=%.4f" % [seam, around / n]
+
+
+## Simpan potongan sekitar sambungan, diperbesar 4x (nearest).
+func _save_seam_zoom(img: Image, shot_name: String) -> void:
+	var scale := img.get_width() / 640.0
+	var w := int(80.0 * scale)
+	var h := int(150.0 * scale)
+	var rect := Rect2i(int(320.0 * scale) - w / 2, int(60.0 * scale), w, h)
+	var crop := img.get_region(rect)
+	crop.resize(crop.get_width() * 4 / 2, crop.get_height() * 4 / 2, Image.INTERPOLATE_NEAREST)
+	var path := "%s/ui_%s_%s.png" % [OUT_DIR, _tag, shot_name]
+	var err := crop.save_png(ProjectSettings.globalize_path(path))
+	print("[screenshot_ui] %s -> %s" % [path, error_string(err)])
 
 
 ## Mini-game api / sampah: layar main, menu jeda, dan konfirmasi keluar.
