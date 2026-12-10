@@ -43,6 +43,12 @@ const BUTTON_GAP := 16.0
 const BUTTON_CENTER_Y := 314.0
 ## Dengan dua baris pesan, tombol digeser sedikit ke bawah.
 const BUTTON_CENTER_Y_2LINES := 326.0
+## Baris 2 tombol (mis. kuis kalah: ulangi + rumah) tidak punya tombol tengah,
+## jadi semua tombol dibuat sama besar secara visual (setara tombol terbesar).
+const UNIFORM_BUTTON_COUNT := 2
+
+## Cache: file tombol -> pecahan kanvas yang benar-benar terisi gambar.
+static var _art_fill_cache := {}
 
 var _won := true
 var _stars := 0
@@ -128,19 +134,59 @@ func _ready() -> void:
 		msg.size = Vector2(600, 20 if first else 18)
 		stage.add_child(msg)
 
-	# Deretan tombol di tengah.
+	# Deretan tombol di tengah, semua dengan garis tengah yang sama.
 	var center_y := BUTTON_CENTER_Y if _messages.size() < 2 else BUTTON_CENTER_Y_2LINES
+	var sides := _button_sides()
 	var row_w := BUTTON_GAP * float(maxi(_buttons.size() - 1, 0))
-	for spec in _buttons:
-		row_w += float(spec["size"])
+	for side in sides:
+		row_w += side
 	var x := (640.0 - row_w) / 2.0
-	for spec in _buttons:
-		var side := float(spec["size"])
+	for i in _buttons.size():
+		var spec: Dictionary = _buttons[i]
+		var side: float = sides[i]
 		var b := _button(String(spec["file"]), String(spec["tip"]), side)
 		b.position = Vector2(x, center_y - side / 2.0)
 		b.pressed.connect(spec["on_press"])
 		stage.add_child(b)
 		x += side + BUTTON_GAP
+
+
+## Ukuran kotak tiap tombol. Biasanya "size" dari spec (rumah lebih besar di
+## tengah baris 3 tombol). Pada baris 2 tombol, kotak disesuaikan dengan area
+## gambar yang terlihat supaya semua tombol tampak sama besar, walau padding
+## transparan tiap PNG berbeda (btn_home 240 px vs btn_retry 200 px).
+func _button_sides() -> Array[float]:
+	var sides: Array[float] = []
+	for spec in _buttons:
+		sides.append(float(spec["size"]))
+	if _buttons.size() != UNIFORM_BUTTON_COUNT:
+		return sides
+	var target := 0.0
+	for i in _buttons.size():
+		target = maxf(target, sides[i] * _art_fill(String(_buttons[i]["file"])))
+	for i in _buttons.size():
+		sides[i] = target / _art_fill(String(_buttons[i]["file"]))
+	return sides
+
+
+## Pecahan kanvas gambar tombol yang tidak transparan (sisi terpanjang).
+static func _art_fill(file: String) -> float:
+	if _art_fill_cache.has(file):
+		return _art_fill_cache[file]
+	var fill := 1.0
+	var tex := load(RESULT_DIR + file) as Texture2D
+	var img := tex.get_image() if tex != null else null
+	if img != null and img.get_width() > 0:
+		if img.is_compressed():
+			img.decompress()
+		var used := img.get_used_rect()
+		if used.size.x > 0 and used.size.y > 0:
+			fill = maxf(
+				float(used.size.x) / img.get_width(),
+				float(used.size.y) / img.get_height()
+			)
+	_art_fill_cache[file] = fill
+	return fill
 
 
 ## Papan kayu berisi gambar bintang (stars_0..3), baris [label, nilai]
