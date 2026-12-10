@@ -281,6 +281,13 @@ func change_scene(scene_path: String) -> void:
 	_switching = false
 
 
+## Kembali ke menu utama (mis. dari menu Jeda). Tree dipastikan tidak
+## ter-pause; change_scene() mengembalikan jendela ke ukuran menu.
+func go_to_main_menu() -> void:
+	get_tree().paused = false
+	change_scene("res://scenes/main_menu.tscn")
+
+
 # ------------------------------------------------------------------- save --
 
 ## True kalau pemain sudah punya progres yang layak dilanjutkan.

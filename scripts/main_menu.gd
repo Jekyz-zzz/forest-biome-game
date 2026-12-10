@@ -249,23 +249,10 @@ func _on_exit() -> void:
 	get_tree().quit()
 
 
-func _open_settings() -> void:
-	var dim := UI.dim()
-	add_child(dim)
-	var box := UI.panel_box(Vector2(280, 0))
-	UI.center_control(box)
-	add_child(box)
-
-	var v := UI.vbox(12)
-	box.add_child(v)
-	v.add_child(_popup_title("PENGATURAN"))
-
-	v.add_child(_make_toggle("Musik", "music"))
-	v.add_child(_make_toggle("Efek Suara", "sfx"))
-
-	var close := UI.button("Tutup", 16)
-	close.pressed.connect(_close_popup.bind(dim, box))
-	v.add_child(close)
+## Popup pengaturan memakai komponen bersama (scenes/settings_popup.tscn),
+## sama dengan tombol Setting di peta.
+func _open_settings() -> SettingsPopup:
+	return SettingsPopup.open(self)
 
 
 func _open_credits() -> void:
@@ -304,61 +291,6 @@ func _popup_title(text: String) -> Label:
 	l.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.06, 0.9))
 	l.add_theme_constant_override("outline_size", 6)
 	return l
-
-
-## Ikon pengaturan suara: [nyala (tanpa coret), mati (dicoret)].
-const SOUND_ICONS := {
-	"music": ["res://assets/ui/buttons/btn_sound.png", "res://assets/ui/buttons/btn_mute_music.png"],
-	"sfx": ["res://assets/ui/buttons/btn_speaker.png", "res://assets/ui/buttons/btn_mute_sound.png"],
-}
-## Ukuran tampil ikon (sama untuk semua ikon, apa pun ukuran file-nya).
-const SOUND_ICON_SIZE := Vector2(36, 36)
-## Ikon "mati" sedikit diredupkan; penanda utamanya gambar coret.
-const ICON_OFF_TINT := Color(1, 1, 1, 0.75)
-
-
-## Baris pengaturan: tombol ikon (toggle) + label status.
-## Tombol "pressed" = suara nyala, sama seperti CheckBox sebelumnya.
-func _make_toggle(text: String, key: String) -> Control:
-	var row := UI.hbox(10)
-
-	var icon := TextureButton.new()
-	icon.toggle_mode = true
-	icon.ignore_texture_size = true
-	icon.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	icon.custom_minimum_size = SOUND_ICON_SIZE
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	icon.set_meta("icons", SOUND_ICONS[key])
-	icon.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	icon.button_pressed = bool(GameState.settings.get(key, true))
-	row.add_child(icon)
-
-	var status := UI.label("", 16, UI.CREAM)
-	if _menu_font != null:
-		status.add_theme_font_override("font", _menu_font)
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	status.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_child(status)
-
-	_show_toggle_state(icon, status, text, icon.button_pressed)
-	icon.toggled.connect(_on_toggle.bind(key))
-	icon.toggled.connect(func(on: bool) -> void: _show_toggle_state(icon, status, text, on))
-	UI.add_hover_motion(icon)
-	return row
-
-
-func _show_toggle_state(icon: TextureButton, status: Label, text: String, on: bool) -> void:
-	status.text = "%s: %s" % [text, "Nyala" if on else "Mati"]
-	var paths: Array = icon.get_meta("icons", [])
-	if paths.size() == 2:
-		icon.texture_normal = load(paths[0] if on else paths[1]) as Texture2D
-	icon.modulate = Color.WHITE if on else ICON_OFF_TINT
-
-
-func _on_toggle(on: bool, key: String) -> void:
-	GameState.settings[key] = on
-	GameState.save_game()
 
 
 func _close_popup(a: CanvasItem, b: CanvasItem) -> void:
