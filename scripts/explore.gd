@@ -18,9 +18,8 @@ const GATE_X := 3120.0
 const QUESTION_MARK_PATH := "res://assets/ui/icons/question_mark.png"
 const QUESTION_MARK_SIZE := 30.0
 
-## Ikon suara kecil di pojok kanan atas popup info objek (putar ulang voice over).
-const SPEAKER_ICON_PATH := "res://assets/ui/buttons/btn_speaker.png"
-const SPEAKER_ICON_SIZE := 16.0
+## Jarak ujung ekor gelembung bicara di atas sisi atas objek.
+const BUBBLE_TIP_GAP := 4.0
 
 ## Kecepatan gulir tiap lapisan latar Sabana (01 paling belakang, 05 paling depan).
 ## Nilai = pecahan gerak kamera. Dibatasi <= 0.20 supaya dua salinan lapisan
@@ -64,14 +63,17 @@ var data: Dictionary
 
 var _player: BinarPlayer
 var _hud: CanvasLayer
-var _dialog_panel: PanelContainer
-var _dialog_title: Label
-var _dialog_text: Label
-var _dialog_speaker: TextureButton
+## Gelembung bicara info objek (scripts/speech_bubble.gd).
+var _bubble: SpeechBubble
 var _dialog_voice := &""
 var _dialog_open := false
-var _dialog_tween: Tween
 var _active_object := -1
+## Objek yang ditunjuk gelembung (tetap diisi selama gelembung memudar).
+var _bubble_object := -1
+## Per objek (urutan sama dengan data["objects"]): titik atas objek di dunia
+## untuk ujung ekor gelembung, dan gambar objek (null = placeholder).
+var _object_tips: Array[Vector2] = []
+var _object_textures: Array[Texture2D] = []
 var _objects_inside: Array[int] = []
 var _gate_popup: Control
 var _briefing: Control
@@ -108,6 +110,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_update_parallax()
+	_update_bubble_position()
 
 
 ## Menggeser lapisan latar lebih lambat dari kamera sehingga tampak berlapis.
@@ -350,6 +353,8 @@ func _build_objects() -> void:
 		if not (obj is Node2D):
 			continue
 		var pos: Vector2 = obj.position
+		_object_tips.append(_object_top(obj as Node2D) - Vector2(0, BUBBLE_TIP_GAP))
+		_object_textures.append(_object_texture(obj as Node2D))
 
 		# Tanda tanya kecil di atas objek.
 		var bubble := Node2D.new()
@@ -387,6 +392,28 @@ func _build_objects() -> void:
 		area.body_exited.connect(_on_object_exited.bind(index))
 		add_child(area)
 		index += 1
+
+
+## Titik tengah-atas objek (koordinat dunia): sisi atas ArtSprite, atau sisi
+## atas potongan ColorRect yang tampil bila objek belum punya gambar.
+func _object_top(obj: Node2D) -> Vector2:
+	var art := obj.get_node_or_null("ArtSprite") as Sprite2D
+	if art != null and art.texture != null:
+		var r := art.get_global_transform() * art.get_rect()
+		return Vector2(r.get_center().x, r.position.y)
+	var top := INF
+	for c in obj.get_children():
+		if c is Control and (c as Control).visible:
+			top = minf(top, (c as Control).get_global_rect().position.y)
+	if top == INF:
+		top = obj.global_position.y - 60.0
+	return Vector2(obj.global_position.x, top)
+
+
+## Gambar objek untuk gelembung bicara: tekstur ArtSprite, null bila belum ada.
+func _object_texture(obj: Node2D) -> Texture2D:
+	var art := obj.get_node_or_null("ArtSprite") as Sprite2D
+	return art.texture if art != null else null
 
 
 # ----------------------------------------------------------------- gerbang --
@@ -545,79 +572,51 @@ func _build_name_banner(height: float) -> void:
 	tw.tween_callback(_name_banner.hide)
 
 
+## Gelembung bicara info objek (scripts/speech_bubble.gd). Muncul dan hilang
+## mengikuti area objek; posisinya diperbarui tiap frame di _process.
 func _build_dialog() -> void:
-	_dialog_panel = UI.panel_box()
-	_dialog_panel.position = Vector2(40, 196)
-	_dialog_panel.custom_minimum_size = Vector2(560, 0)
-	_dialog_panel.visible = false
-	_dialog_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(_dialog_panel)
-
-	var v := UI.vbox(6)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dialog_panel.add_child(v)
-
-	_dialog_title = UI.label("", 18, Color("bdf2a0"))
-	v.add_child(_dialog_title)
-	_build_dialog_speaker()
-	_dialog_text = UI.label("", 14, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, 520)
-	v.add_child(_dialog_text)
-
-
-## Ikon suara ditempel di label judul (bukan di dalam VBox), jadi ukuran dan
-## susunan popup tidak berubah. Ikut tersembunyi/memudar bersama popup.
-func _build_dialog_speaker() -> void:
-	_dialog_speaker = TextureButton.new()
-	_dialog_speaker.texture_normal = load(SPEAKER_ICON_PATH) as Texture2D
-	_dialog_speaker.ignore_texture_size = true
-	_dialog_speaker.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	_dialog_speaker.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_dialog_speaker.offset_left = -SPEAKER_ICON_SIZE
-	_dialog_speaker.offset_right = 0.0
-	_dialog_speaker.offset_top = 2.0
-	_dialog_speaker.offset_bottom = 2.0 + SPEAKER_ICON_SIZE
-	_dialog_speaker.tooltip_text = "Dengarkan lagi"
-	_dialog_speaker.set_meta(&"sfx", &"")  # tanpa bunyi klik, langsung voice over
-	_dialog_speaker.pressed.connect(_replay_dialog_voice)
-	_dialog_title.add_child(_dialog_speaker)
+	_bubble = SpeechBubble.new()
+	_hud.add_child(_bubble)
+	# Sisi atas gelembung tidak boleh menimpa baris HUD (koin, banner, Jeda).
+	var hud_bottom := HUD_TOP + HUD_HEIGHT
+	for c in _hud.get_children():
+		if c is Control and c != _bubble and c != _hint_label:
+			hud_bottom = maxf(hud_bottom, (c as Control).get_global_rect().end.y)
+	_bubble.min_top = hud_bottom + 6.0
+	_bubble.replay_requested.connect(_replay_dialog_voice)
 
 
 func _replay_dialog_voice() -> void:
 	if _dialog_open and _dialog_voice != &"":
 		AudioManager.play_voice(_dialog_voice)
+		_bubble.restart_voice()
 
 
 func _open_dialog(index: int) -> void:
-	if _paused or _dialog_panel == null:
+	if _paused or _bubble == null:
 		return
 	if index < 0 or index >= data["objects"].size():
 		return
+	if index == _active_object and _dialog_open:
+		return
 	var obj: Dictionary = data["objects"][index]
-	_dialog_title.text = String(obj["name"])
-	_dialog_text.text = String(obj["text"])
 	# Voice over otomatis hanya saat popup objek ini muncul pertama kali di
 	# sesi ini; setelahnya lewat ikon suara.
+	var voice_started := false
 	if index != _active_object:
 		AudioManager.stop_voice()
 		_dialog_voice = StringName(obj.get("voice", ""))
-		_dialog_speaker.visible = AudioManager.has_voice(_dialog_voice)
-		if _dialog_speaker.visible:
+		if AudioManager.has_voice(_dialog_voice):
 			AudioManager.play_voice_once(_dialog_voice)
+			voice_started = AudioManager.is_voice_playing()
 	_active_object = index
+	_bubble_object = index
 	_dialog_open = true
 	_refresh_bubbles()
 	_hide_hint()
-
-	var already_shown := _dialog_panel.visible and _dialog_panel.modulate.a > 0.5
-	if _dialog_tween != null and _dialog_tween.is_valid():
-		_dialog_tween.kill()
-	if already_shown:
-		_dialog_panel.modulate.a = 1.0
-		return
-	_dialog_panel.visible = true
-	_dialog_panel.modulate.a = 0.0
-	_dialog_tween = create_tween()
-	_dialog_tween.tween_property(_dialog_panel, "modulate:a", 1.0, 0.16)
+	var tex: Texture2D = _object_textures[index] if index < _object_textures.size() else null
+	_bubble.open(String(obj["name"]), String(obj["text"]), tex, _dialog_voice, voice_started)
+	_update_bubble_position()
 
 
 func _close_dialog() -> void:
@@ -625,20 +624,18 @@ func _close_dialog() -> void:
 	AudioManager.stop_voice()
 	_dialog_open = false
 	_refresh_bubbles()
-	if _dialog_panel == null or not _dialog_panel.visible:
-		return
-	if _dialog_tween != null and _dialog_tween.is_valid():
-		_dialog_tween.kill()
-	_dialog_tween = create_tween()
-	_dialog_tween.tween_property(_dialog_panel, "modulate:a", 0.0, 0.14)
-	_dialog_tween.tween_callback(_hide_dialog_panel)
+	if _bubble != null:
+		_bubble.close()
 
 
-func _hide_dialog_panel() -> void:
-	if _dialog_open:
+## Ujung ekor gelembung = titik atas objek, diubah ke koordinat layar
+## (mengikuti kamera).
+func _update_bubble_position() -> void:
+	if _bubble == null or not _bubble.visible:
 		return
-	_dialog_panel.visible = false
-	_dialog_panel.modulate.a = 1.0
+	if _bubble_object < 0 or _bubble_object >= _object_tips.size():
+		return
+	_bubble.point_at(get_viewport().get_canvas_transform() * _object_tips[_bubble_object])
 
 
 func _refresh_bubbles() -> void:
@@ -947,6 +944,15 @@ func _set_paused(paused: bool) -> void:
 		return
 	if paused and not _paused:
 		AudioManager.play_sfx(&"ui_popup")
+	# Voice over (objek, petunjuk, gerbang) dan ketikan gelembung berhenti di
+	# posisinya selama Jeda, lalu lanjut dari titik yang sama.
+	if paused != _paused:
+		if paused:
+			AudioManager.pause_voice()
+		else:
+			AudioManager.resume_voice()
+		if _bubble != null:
+			_bubble.set_paused(paused)
 	_paused = paused
 	if _pause_menu == null:
 		_pause_menu = _build_pause_menu()
@@ -994,6 +1000,7 @@ func _build_pause_menu() -> Control:
 
 
 func _on_restart() -> void:
+	AudioManager.stop_voice()
 	get_tree().reload_current_scene()
 
 
@@ -1010,15 +1017,26 @@ func _confirm_open() -> bool:
 
 func _leave_to_map() -> void:
 	_leaving = true
+	AudioManager.stop_voice()
 	GameState.change_scene("res://scenes/map.tscn")
 
 
 func _leave_to_main_menu() -> void:
 	_leaving = true
+	AudioManager.stop_voice()
 	GameState.go_to_main_menu()
 
 
+## Tombol lanjut gelembung bicara (spasi/panah sudah dipakai lompat dan jalan).
+const BUBBLE_NEXT_KEYS: Array[Key] = [KEY_ENTER, KEY_KP_ENTER, KEY_E]
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.physical_keycode in BUBBLE_NEXT_KEYS:
+		if _dialog_open and not _paused and _bubble.advance():
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("pause"):
 		# Esc/P saat konfirmasi terbuka = Batal, menu Jeda tetap tampil.
 		if _confirm_open() and not _leaving:
