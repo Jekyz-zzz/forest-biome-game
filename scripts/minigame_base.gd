@@ -30,9 +30,11 @@ func _ready() -> void:
 		"freeze5":
 			_freeze_left = 5.0
 		"freeze10":
-			_freeze_left = 10.0
+			_freeze_left = 7.0
 		"protect1":
 			_protect_hits = 1
+		"invincible":
+			_protect_hits = 2
 	_build_hud()
 	_build_world()
 	_show_tutorial(String(biome.get("tutorial", "")))
@@ -175,12 +177,10 @@ func _process(delta: float) -> void:
 
 func _absorb_hit() -> bool:
 	## true bila serangan ditahan oleh kartu (jangan dianggap kena).
-	if GameState.equipped_card == "invincible":
-		_show_floating_text("Kartu Invincible menahan serangan!")
-		return true
 	if _protect_hits > 0:
 		_protect_hits -= 1
-		_show_floating_text("Kartu Perlindungan menahan serangan!")
+		var card_name := "Tameng" if GameState.equipped_card == "invincible" else "Perlindungan"
+		_show_floating_text("Kartu %s menahan serangan!" % card_name)
 		return true
 	return false
 

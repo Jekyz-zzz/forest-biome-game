@@ -1,0 +1,67 @@
+[gd_resource type="SpriteFrames" load_steps=10 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/minigames/fire_sheet.png" id="1_sheet"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fire_1"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 0, 144, 190)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fire_2"]
+atlas = ExtResource("1_sheet")
+region = Rect2(144, 0, 144, 190)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fire_3"]
+atlas = ExtResource("1_sheet")
+region = Rect2(288, 0, 144, 190)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fire_4"]
+atlas = ExtResource("1_sheet")
+region = Rect2(432, 0, 144, 190)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fire_5"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 208, 144, 190)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fire_6"]
+atlas = ExtResource("1_sheet")
+region = Rect2(144, 208, 144, 190)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fire_7"]
+atlas = ExtResource("1_sheet")
+region = Rect2(288, 208, 144, 190)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fire_8"]
+atlas = ExtResource("1_sheet")
+region = Rect2(432, 208, 144, 190)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fire_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fire_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fire_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fire_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fire_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fire_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fire_7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fire_8")
+}],
+"loop": 1,
+"name": &"burn",
+"speed": 10.0
+}]

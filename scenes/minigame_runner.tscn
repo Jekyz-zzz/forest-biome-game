@@ -4,9 +4,9 @@
 [ext_resource type="Script" path="res://scripts/placeholder.gd" id="2_ph"]
 [ext_resource type="Texture2D" path="res://assets/ui/screens/start.png" id="3_bg"]
 [ext_resource type="Texture2D" path="res://assets/placeholders/runner_ground.png" id="4_ground"]
-[ext_resource type="Texture2D" path="res://assets/placeholders/runner_tiger.png" id="5_tiger"]
-[ext_resource type="Texture2D" path="res://assets/placeholders/runner_rock.png" id="6_rock"]
-[ext_resource type="Texture2D" path="res://assets/sprites/tiles/Mossy Pixel Log Platform.png" id="7_log"]
+[ext_resource type="Texture2D" path="res://assets/sprites/minigames/hujan/challenge_tiger.png" id="5_tiger"]
+[ext_resource type="Texture2D" path="res://assets/sprites/minigames/hujan/challenge_rock.png" id="6_rock"]
+[ext_resource type="Texture2D" path="res://assets/sprites/minigames/hujan/challenge_log.png" id="7_log"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
 size = Vector2(1600, 32)

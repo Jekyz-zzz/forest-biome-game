@@ -25,6 +25,9 @@ extends Control
 		_apply_tree_textures()
 @export_group("")
 
+## Font khusus UI peta. Ganti file ini kalau ingin font lain.
+const MAP_FONT_PATH := "res://assets/fonts/Kavoon-Regular.ttf"
+
 @onready var _coin_label: Label = $TopBar/CoinLabel
 @onready var _shop_button: Button = $TopBar/ShopButton
 @onready var _zones_root: Control = $Zones
@@ -51,6 +54,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 
+	_apply_map_font()
 	_style_icon_button(_shop_button)
 	_shop_button.pressed.connect(_on_shop_pressed)
 
@@ -63,6 +67,23 @@ func _ready() -> void:
 	_on_coins_changed(GameState.coins)
 
 	_check_notifications()
+
+
+# ------------------------------------------------------------------- font --
+
+## Peta memakai Kavoon untuk semua label dan tombol berteks, tanpa mengubah
+## font theme global di scene lain.
+func _apply_map_font() -> void:
+	if not ResourceLoader.exists(MAP_FONT_PATH):
+		return
+	var font := load(MAP_FONT_PATH) as Font
+	if font == null:
+		return
+	var map_theme := Theme.new()
+	map_theme.default_font = font
+	for type_name in ["Button", "ButtonLong", "TitleLabel", "Label"]:
+		map_theme.set_font("font", type_name, font)
+	theme = map_theme
 
 
 # ------------------------------------------------------------------ latar --
