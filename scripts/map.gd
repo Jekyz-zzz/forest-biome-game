@@ -30,6 +30,9 @@ const MAP_FONT_PATH := "res://assets/fonts/Kavoon-Regular.ttf"
 
 @onready var _coin_label: Label = $TopBar/CoinLabel
 @onready var _shop_button: Button = $TopBar/ShopButton
+## Ikon gear digambar oleh child GearIcon (otomatis memakai
+## assets/ui/buttons/btn_setting.png kalau file itu ada).
+@onready var _setting_button: Button = $TopBar/SettingButton
 @onready var _zones_root: Control = $Zones
 @onready var _overlay: Control = $Overlay
 
@@ -57,6 +60,8 @@ func _ready() -> void:
 	_apply_map_font()
 	_style_icon_button(_shop_button)
 	_shop_button.pressed.connect(_on_shop_pressed)
+	_style_icon_button(_setting_button)
+	_setting_button.pressed.connect(_open_settings)
 
 	_collect_zones()
 	_refresh_zone_status()
@@ -193,6 +198,11 @@ func _on_coins_changed(total: int) -> void:
 
 func _on_shop_pressed() -> void:
 	GameState.change_scene("res://scenes/shop.tscn")
+
+
+## Popup pengaturan bersama (sama dengan menu utama), di atas semua node peta.
+func _open_settings() -> SettingsPopup:
+	return SettingsPopup.open(_overlay)
 
 
 # ------------------------------------------------------------ tombol ikon --
