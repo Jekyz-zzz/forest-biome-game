@@ -11,6 +11,7 @@ var run_coins := 0
 var biome: Dictionary
 
 var _paused := false
+## true setelah mini-game berakhir gagal (sedang pindah ke layar hasil).
 var _game_over_open := false
 var _freeze_left := 0.0
 var _protect_hits := 0
@@ -197,7 +198,19 @@ func _finish(won: bool, stars := 1, score := 0.0) -> void:
 		return
 	_paused = true
 	if not won:
-		_show_game_over()
+		# Gagal: ke layar hasil dengan banner kalah. Tanpa koin dan tanpa
+		# status "saved" (sama seperti sebelumnya); pemain tetap boleh ke kuis.
+		_game_over_open = true
+		GameState.last_run = {
+			"biome": GameState.current_biome,
+			"won": false,
+			"stars": 0,
+			"score": score,
+			"raw_coins": run_coins,
+			"coins": 0,
+			"bonus_note": "",
+		}
+		GameState.change_scene("res://scenes/results.tscn")
 		return
 	var mult := GameState.coin_multiplier()
 	var final_coins := int(round(float(run_coins) * mult))
@@ -213,41 +226,6 @@ func _finish(won: bool, stars := 1, score := 0.0) -> void:
 	GameState.mark_biome_saved(GameState.current_biome)
 	GameState.add_coins(final_coins)
 	GameState.change_scene("res://scenes/results.tscn")
-
-
-func _show_game_over() -> void:
-	_game_over_open = true
-	_pause_menu = null
-	# Sementara: 3 detik pertama sfx/jingle_kalah (fade out lewat kode).
-	# Kalau Opak mengirim efek gagal pendek, cukup timpa file-nya.
-	AudioManager.stop_music(0.3)
-	AudioManager.stop_all_loops()
-	AudioManager.play_jingle(&"jingle_kalah", 3.0)
-
-	var dim := UI.dim(Color(0, 0, 0, 0.75))
-	_hud_layer.add_child(dim)
-	var box := UI.panel_box(Vector2(370, 0))
-	UI.center_control(box)
-	_hud_layer.add_child(box)
-
-	var v := UI.vbox(12)
-	box.add_child(v)
-	v.add_child(UI.label(
-		"Hutan belum terselamatkan.",
-		19, Color("e8a9a9"), HORIZONTAL_ALIGNMENT_CENTER, 330
-	))
-	v.add_child(UI.label(
-		"Tenang, kamu bisa coba lagi!",
-		15, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 330
-	))
-
-	var retry := UI.button("Coba Lagi", 16)
-	retry.pressed.connect(_on_retry)
-	v.add_child(retry)
-
-	var to_map := UI.button("Ke Peta", 16)
-	to_map.pressed.connect(_leave_to_map)
-	v.add_child(to_map)
 
 
 func _on_retry() -> void:

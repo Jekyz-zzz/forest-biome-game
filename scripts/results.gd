@@ -1,57 +1,68 @@
 extends Control
-## Layar hasil mini-game: konfeti daun, rating bintang, dan koin naik animasi.
+## Layar hasil mini-game, memakai komponen bersama ResultBoard
+## (scripts/result_board.gd): banner menang/kalah, bintang, "KOIN +n",
+## catatan bonus kartu, dan tombol ulangi / rumah / lanjut ke kuis.
+## Gagal mini-game tetap boleh lanjut ke kuis.
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var run := GameState.last_run
-	var stars := int(run.get("stars", 1))
-	var coins := int(run.get("coins", 0))
+	var won := bool(run.get("won", true))
+	# Bintang mengikuti aturan tiap mini-game (1-3 saat menang); gagal = 0.
+	var stars := int(run.get("stars", 1)) if won else 0
+	var coins := int(run.get("coins", 0)) if won else 0
 	var biome := BiomeData.get_biome(String(run.get("biome", "hujan")))
 
-	_spawn_confetti()
-
-	var box := UI.vbox(10)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	add_child(box)
-	UI.center_control(box)
-
-	if bool(run.get("won", true)):
-		box.add_child(UI.title("%s terselamatkan!" % biome["short_name"], 26, Color("bdf2a0")))
+	var messages: Array = []
+	if won:
+		messages.append("%s terselamatkan!" % biome["short_name"])
 	else:
-		box.add_child(UI.title("Hampir! Hutan masih butuh kamu.", 22, Color("e8a9a9")))
+		messages.append("Hampir! Hutan masih butuh kamu.")
+		messages.append("Kamu tetap bisa lanjut ke kuis.")
 
-	box.add_child(UI.label("Performa:", 15, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER))
+	var rb := ResultBoard.new()
+	rb.setup(won, stars, [["KOIN", "+0"]], messages, [
+		ResultBoard.retry_button(_on_retry, "Main Lagi"),
+		ResultBoard.home_button(_on_home),
+		ResultBoard.next_button(_on_next, "Lanjut ke Kuis"),
+	], String(run.get("bonus_note", "")) if won else "")
+	add_child(rb)
 
-	var rating := UI.star_rating(stars, 64)
-	box.add_child(rating)
-	var star_img := rating.get_node("Stars") as Control
-	star_img.scale = Vector2.ZERO
-	var tw := create_tween()
-	tw.tween_interval(0.3)
-	tw.set_trans(Tween.TRANS_BACK)
-	tw.tween_property(star_img, "scale", Vector2.ONE, 0.45)
-	AudioManager.play_sfx(&"star", 0.4)  # saat bintang muncul
+	if won:
+		_spawn_confetti()
+		AudioManager.play_sfx(&"star", 0.4)  # saat bintang muncul
+		var coin_label := rb.value_label(0)
+		var tw := create_tween()
+		tw.tween_interval(0.2)
+		tw.tween_method(_set_coins_text.bind(coin_label), 0, coins, 1.0)
+	else:
+		# AudioManager memutar musik scene saat scene_changed (sesudah _ready),
+		# jadi suara kalah dipasang sesudahnya supaya musik tidak menyala lagi.
+		get_tree().scene_changed.connect(_play_lose_audio, CONNECT_ONE_SHOT)
 
-	var coins_label := UI.label("Koin didapat: +0", 20, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	box.add_child(coins_label)
-	var tw2 := create_tween()
-	tw2.tween_interval(0.2)
-	tw2.tween_method(_set_coins_text.bind(coins_label), 0, coins, 1.0)
 
-	var note := String(run.get("bonus_note", ""))
-	if note != "":
-		box.add_child(UI.label(note, 15, Color("ffe9a8"), HORIZONTAL_ALIGNMENT_CENTER))
-
-	var next := UI.button("Lanjut ke Kuis", 18, Vector2(200, 46))
-	next.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	next.pressed.connect(_on_next)
-	box.add_child(next)
+## Sementara: 3 detik pertama sfx/jingle_kalah (fade out lewat kode).
+## Kalau Opak mengirim efek gagal pendek, cukup timpa file-nya.
+func _play_lose_audio() -> void:
+	AudioManager.stop_music(0.3)
+	AudioManager.stop_all_loops()
+	AudioManager.play_jingle(&"jingle_kalah", 3.0)
 
 
 func _set_coins_text(value: int, label: Label) -> void:
-	label.text = "Koin didapat: +%d" % value
+	label.text = "+%d" % value
+
+
+## Main ulang mini-game biome yang sama.
+func _on_retry() -> void:
+	var biome := BiomeData.get_biome(String(GameState.last_run.get("biome", GameState.current_biome)))
+	GameState.change_scene(String(biome["minigame_scene"]))
+
+
+func _on_home() -> void:
+	GameState.change_scene("res://scenes/map.tscn")
 
 
 func _on_next() -> void:
