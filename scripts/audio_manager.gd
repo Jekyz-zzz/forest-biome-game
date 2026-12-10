@@ -63,6 +63,24 @@ const SFX_FALLBACKS := {
 
 const LOOP_FADE := 0.25
 
+## Penyesuaian volume per file (dB), untuk menyamakan kerasnya file dari tim
+## audio tanpa mengubah file-nya. Kunci = "<kategori>/<nama file tanpa
+## ekstensi>", mis. "sfx/card_equip", "voice/intro_1", "music/bgm_hujan".
+## Berlaku untuk semua play_* (sfx, jingle, loop, musik, voice). Hanya file
+## itu sendiri: kalau yang diputar cadangannya (SFX_FALLBACKS), tidak diubah.
+## Ukur dengan ffmpeg (ebur128, LUFS) dan jaga puncak hasilnya <= -1 dB.
+const FILE_VOLUME_DB := {
+	# -26,3 LUFS, puncak -10,8 dB -> -19,4 LUFS, puncak -4,2 dB: di antara
+	# card_unequip (-24) dan pickup (-15,9), supaya pasang/lepas tidak timpang.
+	"sfx/card_equip": 6.0,
+}
+
+## Selama voice over berjalan (atau dijeda), bus Music dikecilkan sebanyak ini
+## supaya suara narator tidak tertutup musik (musik explore rata-rata 4-5 dB
+## lebih keras dari voice). Kembali normal setelah voice selesai/dihentikan.
+const MUSIC_DUCK_DB := -10.0
+const MUSIC_DUCK_FADE := 0.3
+
 ## File audio yang diminta tapi tidak ditemukan ("kategori/id"), dicatat sekali.
 var missing: PackedStringArray = []
 
@@ -82,6 +100,10 @@ var _heard: Dictionary = {}
 ## Voice over sedang dijeda (menu Jeda) dan posisinya saat dijeda.
 var _voice_paused := false
 var _voice_paused_at := 0.0
+## Musik sedang dikecilkan karena voice over (lihat _update_music_duck).
+var _ducked := false
+var _duck_db := 0.0
+var _duck_tween: Tween
 
 
 func _ready() -> void:
@@ -103,6 +125,36 @@ func _ready() -> void:
 	_watch_scene_exit.call_deferred()  # scene pertama (menu utama)
 
 
+func _process(_delta: float) -> void:
+	_update_music_duck()
+
+
+## Kecilkan bus Music selama voice over berjalan atau dijeda, kembalikan
+## setelahnya. Memakai volume bus (bukan player), jadi tidak bentrok dengan
+## fade musik antar-scene.
+func _update_music_duck() -> void:
+	var want := is_voice_playing()
+	if want == _ducked:
+		return
+	_ducked = want
+	if _duck_tween != null and _duck_tween.is_valid():
+		_duck_tween.kill()
+	_duck_tween = create_tween()
+	_duck_tween.tween_method(_set_music_duck, _duck_db, MUSIC_DUCK_DB if want else 0.0, MUSIC_DUCK_FADE)
+
+
+func _set_music_duck(db: float) -> void:
+	_duck_db = db
+	var idx := AudioServer.get_bus_index("Music")
+	if idx != -1:
+		AudioServer.set_bus_volume_db(idx, db)
+
+
+## true selama musik dikecilkan karena voice over (dipakai script tes).
+func is_music_ducked() -> bool:
+	return _ducked
+
+
 # ---------------------------------------------------------------- setting --
 
 ## Terapkan toggle Musik / Efek Suara dari GameState.settings ke bus.
@@ -121,7 +173,7 @@ func apply_settings() -> void:
 ## yang disesuaikan (lagu tidak diulang dari awal).
 func play_music(id: StringName, volume_db := 0.0) -> void:
 	if id == _music_id and _music.playing:
-		_fade(_music, volume_db, MUSIC_FADE)
+		_fade(_music, volume_db + _file_gain(_music.stream), MUSIC_FADE)
 		return
 	var stream := _load("music", id)
 	stop_music()
@@ -134,7 +186,7 @@ func play_music(id: StringName, volume_db := 0.0) -> void:
 	_music.volume_db = SILENT_DB
 	_music.play(start)
 	_music_id = id
-	_fade(_music, volume_db, MUSIC_FADE)
+	_fade(_music, volume_db + _file_gain(stream), MUSIC_FADE)
 
 
 func stop_music(fade := MUSIC_FADE) -> void:
@@ -156,6 +208,7 @@ func play_sfx(id: StringName, delay := 0.0) -> void:
 		return
 	var p := _free_sfx_player()
 	p.stream = stream
+	p.volume_db = _file_gain(stream)
 	p.play()
 
 
@@ -167,7 +220,7 @@ func play_jingle(id: StringName, max_length := 3.0, fade := 0.8) -> void:
 		return
 	stop_jingle()
 	_jingle.stream = stream
-	_jingle.volume_db = 0.0
+	_jingle.volume_db = _file_gain(stream)
 	_jingle.play()
 	if stream.get_length() > max_length:
 		var tw := _fade(_jingle, SILENT_DB, fade, true, maxf(max_length - fade, 0.0))
@@ -184,7 +237,7 @@ func stop_jingle() -> void:
 func play_loop(id: StringName, volume_db := 0.0) -> void:
 	var p: AudioStreamPlayer = _loops.get(id)
 	if p != null and p.playing and not p.has_meta(&"stopping"):
-		_fade(p, volume_db, LOOP_FADE)
+		_fade(p, volume_db + _file_gain(p.stream), LOOP_FADE)
 		return
 	var stream := _load("sfx", id)
 	if stream == null:
@@ -198,7 +251,7 @@ func play_loop(id: StringName, volume_db := 0.0) -> void:
 		p.stream = stream
 		p.volume_db = SILENT_DB
 		p.play()
-	_fade(p, volume_db, LOOP_FADE)
+	_fade(p, volume_db + _file_gain(p.stream), LOOP_FADE)
 
 
 func stop_loop(id: StringName, fade := LOOP_FADE) -> void:
@@ -222,6 +275,7 @@ func play_voice(id: StringName) -> void:
 	if stream == null:
 		return
 	_voice.stream = stream
+	_voice.volume_db = _file_gain(stream)
 	_voice.play()
 
 
@@ -371,6 +425,15 @@ func _load(category: String, id: StringName) -> AudioStream:
 		push_warning("[AudioManager] file audio tidak ditemukan: %s/%s.(ogg|wav|mp3)" % [AUDIO_DIR, key])
 	_cache[key] = stream
 	return stream
+
+
+## Penyesuaian dB file ini dari FILE_VOLUME_DB (0 kalau tidak tercantum).
+func _file_gain(stream: AudioStream) -> float:
+	if stream == null:
+		return 0.0
+	var path := stream.resource_path  # res://assets/audio/sfx/card_equip.mp3
+	var key := "%s/%s" % [path.get_base_dir().get_file(), path.get_file().get_basename()]
+	return float(FILE_VOLUME_DB.get(key, 0.0))
 
 
 ## `offset` = detik tujuan saat loop kembali (bukan ke detik 0).

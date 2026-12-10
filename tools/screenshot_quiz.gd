@@ -56,20 +56,18 @@ func _ready() -> void:
 	await get_tree().create_timer(0.4).timeout
 	await _settle()
 	await _shot("quiz_feedback")
-	q._correct = 4
+	# Layar skor untuk 0-5 benar. Aturan: 0-1 = 0 bintang (kalah: 2 tombol +
+	# baris syarat lulus), 2-3 = 1, 4 = 2, 5 = 3 bintang.
 	q._scored = true
-	q._show_score()
-	await get_tree().create_timer(1.2).timeout
-	await _settle()
-	_check(q, "layar skor")
-	await _shot("quiz_score")
-	# Layar kalah (0 bintang): 2 tombol + baris syarat lulus.
-	q._correct = 1
-	q._show_score()
-	await get_tree().create_timer(1.2).timeout
-	await _settle()
-	_check(q, "layar skor kalah")
-	await _shot("quiz_score_kalah")
+	for correct in range(0, q._questions.size() + 1):
+		q._correct = correct
+		q._show_score()
+		await get_tree().create_timer(1.2).timeout
+		await _settle()
+		_check(q, "layar skor %d benar" % correct)
+		print("[screenshot_quiz] %d benar -> %d bintang" % [
+			correct, q._star_count(correct, q._questions.size())])
+		await _shot("quiz_score_%d" % correct)
 
 	print("[screenshot_quiz] selesai, masalah layout: %d" % _problems)
 	get_tree().quit()

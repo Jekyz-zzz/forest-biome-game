@@ -45,6 +45,7 @@ func _ready() -> void:
 		await _shot_explore_objects("sabana")
 		await _shot_explore_objects("mangrove")
 	if _want("bubble"): await _shot_bubbles()
+	if _want("voice"): await _check_voice_walk()
 	# Hanya bila disebut: memanggil "Keluar ke Peta" lalu langsung keluar dari game.
 	if _only.has("bubble_keluar"): await _check_bubble_leave()
 	if _want("runner"): await _shot_runner()
@@ -664,6 +665,135 @@ func _shot_bubble_biome(biome_id: String) -> void:
 	ex._close_dialog()
 	ex.queue_free()
 	await get_tree().process_frame
+
+
+## --only=voice : seperti sesi baru (New Game tanpa menyimpan). Binar berjalan
+## sungguhan (move_right) ke tiap objek Hutan Hujan dan Sabana. Diukur dari
+## meter bus audio: voice objek benar-benar keluar, musik dikecilkan selama
+## voice, voice tidak diputar otomatis dua kali, ikon suara memutar ulang, dan
+## Jeda menghentikan lalu melanjutkan voice. Hasil: "voice: masalah: N".
+const VOICE_PEAK_MIN_DB := -40.0
+var _voice_issues := 0
+
+
+func _check_voice_walk() -> void:
+	_voice_issues = 0
+	for biome_id in ["hujan", "sabana"]:
+		await _check_voice_biome(biome_id)
+	print("[screenshot_ui] voice: masalah: %d" % _voice_issues)
+
+
+func _check_voice_biome(biome_id: String) -> void:
+	AudioManager._heard.clear()  # sesi baru: semua voice objek belum didengar
+	GameState.bubble_tutorial_seen = false
+	GameState.current_biome = biome_id
+	var ex := (load("res://scenes/explore.tscn") as PackedScene).instantiate()
+	add_child(ex)
+	# Scene ditambahkan sebagai anak (bukan change_scene), jadi musik diputar manual.
+	AudioManager.play_music(StringName("bgm_" + biome_id))
+	await get_tree().create_timer(1.0).timeout
+	_voice_case("%s petunjuk_awal" % biome_id, &"petunjuk_awal", await _bus_peaks())
+
+	var objects: Array = ex.data["objects"]
+	for i in objects.size():
+		var want_id := StringName(objects[i].get("voice", ""))
+		Input.action_press("move_right")
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 15000 and not (ex._dialog_open and ex._active_object == i):
+			await get_tree().process_frame
+		Input.action_release("move_right")
+		await get_tree().create_timer(0.6).timeout
+		var label := "%s objek %d (%s)" % [biome_id, i + 1, want_id]
+		if not ex._dialog_open:
+			_voice_fail(label, "gelembung tidak terbuka saat berjalan")
+			continue
+		_voice_case(label, want_id, await _bus_peaks())
+		if i == 0:
+			await _shot("voice_%s_obj1" % biome_id)
+
+		# Jeda: voice diam di tempat, musik tetap dikecilkan; lanjut dari titik yang sama.
+		var v0 := AudioManager.voice_position()
+		ex._set_paused(true)
+		await get_tree().create_timer(1.0).timeout
+		var v1 := AudioManager.voice_position()
+		var ducked_in_pause := AudioManager.is_music_ducked()
+		ex._set_paused(false)
+		await get_tree().create_timer(0.5).timeout
+		var v2 := AudioManager.voice_position()
+		var pause_ok := absf(v1 - v0) < 0.1 and v2 > v1 and v2 - v1 < 0.8 and ducked_in_pause
+		if not pause_ok:
+			_voice_issues += 1
+		print("[screenshot_ui]   Jeda: voice %.2f -> %.2f -> %.2f, musik kecil saat Jeda %s -> %s" % [
+			v0, v1, v2, ducked_in_pause, "OK" if pause_ok else "MASALAH"])
+
+		# Ikon suara: voice diputar ulang dari awal.
+		AudioManager.stop_voice()
+		await get_tree().create_timer(0.5).timeout
+		var bus_after_stop := _music_bus_db()
+		var unducked := not AudioManager.is_music_ducked() and bus_after_stop > -1.0
+		ex._bubble.replay_requested.emit()
+		await get_tree().create_timer(0.4).timeout
+		var replay_ok := AudioManager.is_voice_playing() and AudioManager.voice_position() < 1.0
+		if not replay_ok or not unducked:
+			_voice_issues += 1
+		print("[screenshot_ui]   musik normal lagi setelah voice berhenti %s (bus %.1f dB); ikon suara memutar ulang %s -> %s" % [
+			unducked, bus_after_stop, replay_ok, "OK" if replay_ok and unducked else "MASALAH"])
+
+	# Kembali ke objek 1: voice tidak diputar otomatis lagi (sekali per sesi).
+	AudioManager.stop_voice()
+	ex._close_dialog()
+	ex._player.global_position = Vector2(ex._object_tips[0].x, 280.0)
+	await get_tree().create_timer(1.0).timeout
+	var once_ok: bool = ex._dialog_open and not AudioManager.is_voice_playing()
+	if not once_ok:
+		_voice_issues += 1
+	print("[screenshot_ui] %s kembali ke objek 1: gelembung %s, voice otomatis lagi %s -> %s" % [
+		biome_id, ex._dialog_open, AudioManager.is_voice_playing(), "OK" if once_ok else "MASALAH"])
+	ex._close_dialog()
+	AudioManager.stop_voice()
+	AudioManager.stop_music(0.0)
+	ex.queue_free()
+	await get_tree().process_frame
+
+
+## Puncak (dB) bus Voice dan Music selama ~1 dtk.
+func _bus_peaks() -> Vector2:
+	var vi := AudioServer.get_bus_index("Voice")
+	var mi := AudioServer.get_bus_index("Music")
+	var out := Vector2(-200.0, -200.0)
+	for i in 60:
+		await get_tree().process_frame
+		out.x = maxf(out.x, AudioServer.get_bus_peak_volume_left_db(vi, 0))
+		out.y = maxf(out.y, AudioServer.get_bus_peak_volume_left_db(mi, 0))
+	return out
+
+
+func _music_bus_db() -> float:
+	return AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))
+
+
+func _voice_case(label: String, want_id: StringName, peaks: Vector2) -> void:
+	var v: AudioStreamPlayer = AudioManager._voice
+	var playing_id := StringName(v.stream.resource_path.get_file().get_basename()) if v.stream != null else &""
+	var problems: PackedStringArray = []
+	if not AudioManager.is_voice_playing() or playing_id != want_id:
+		problems.append("voice yang diputar: %s" % playing_id)
+	if peaks.x < VOICE_PEAK_MIN_DB:
+		problems.append("bus Voice diam")
+	if not AudioManager.is_music_ducked() or _music_bus_db() > MUSIC_DUCKED_MAX_DB:
+		problems.append("musik tidak dikecilkan")
+	_voice_issues += problems.size()
+	print("[screenshot_ui] %s: puncak Voice %.1f dB, Music %.1f dB, bus Music %.1f dB -> %s" % [
+		label, peaks.x, peaks.y, _music_bus_db(),
+		"OK" if problems.is_empty() else "MASALAH: " + ", ".join(problems)])
+
+
+const MUSIC_DUCKED_MAX_DB := -5.0
+
+
+func _voice_fail(label: String, why: String) -> void:
+	_voice_issues += 1
+	print("[screenshot_ui] %s: MASALAH: %s" % [label, why])
 
 
 func _check_bubble(ex: Node, shot_name: String) -> void:

@@ -334,14 +334,22 @@ pendek `.wav`. Nama file huruf kecil + garis bawah.
 | `assets/audio/sfx/` | `ui_click` | semua tombol (otomatis) |
 | | `ui_popup`, `ui_modal`, `ui_toggle` | menu Jeda; konfirmasi + Setting; toggle suara |
 | | `jump`, `pickup` | lompat; koin mini-game |
-| | `card_equip`, `card_unequip` | pasang / lepas kartu (toko, popup kartu di briefing explore). Cadangan: `pickup` / `swoosh` |
+| | `card_equip`, `card_unequip` | pasang / lepas kartu (toko, popup kartu di briefing explore). File `.mp3` dari tim audio (nama asli di `assets/audio/CREDITS.txt`) |
 | | `buy`, `buy_fail` | beli berhasil / gagal (koin kurang, batas penuh). Cadangan: `pickup` / `quiz_wrong` |
 | | `fire_loop`, `fire_extinguish` | mini-game api: loop selama ada api (volume ikut jumlah api), api dipadamkan. Diam sampai file ada |
 | | `quiz_correct`, `quiz_wrong`, `star`, `card_get` | kuis, bintang hasil, dapat kartu |
 | | `activation` | peta: tahap naik / zona baru "Terselamatkan" |
 | | `jingle_kalah` | kalah mini-game, diputar maks. 3 dtk + fade out |
-| | `transition`, `appear_1`, `appear_2`, `notification` | belum dipakai (`swoosh` dipakai sebagai cadangan `card_unequip`) |
+| | `transition`, `appear_1`, `appear_2`, `notification`, `swoosh` | belum dipakai |
 
+- Selama voice over berjalan (atau dijeda), bus Music otomatis dikecilkan `MUSIC_DUCK_DB`
+  (−10 dB) supaya narator tidak tertutup musik, lalu kembali setelah voice selesai.
+  Tes: `screenshot_ui --only=voice` (`voice: masalah: 0`).
+- Saat mengganti nama file dari tim audio, catat nama aslinya di `assets/audio/CREDITS.txt`.
+- File yang terlalu pelan/keras disesuaikan lewat `FILE_VOLUME_DB` (audio_manager.gd), kunci
+  `"<kategori>/<nama>"` dalam dB, mis. `"sfx/card_equip": 6.0`. Ukur dengan ffmpeg
+  `-af ebur128=peak=true` dan jaga puncak <= -1 dB. Kalau file-nya diganti versi baru, cek ulang
+  angkanya (hapus bila sudah setara).
 - `bgm_sabana` mulai dan loop dari 29,3 dtk (`MUSIC_LOOP_START`, lewat `loop_offset`)
   karena awal lagunya penuh suara hewan; file-nya sudah dipotong berakhir di 260,35 dtk.
   Kalau file musik diganti, perbarui angka di `MUSIC_LOOP_START`.
