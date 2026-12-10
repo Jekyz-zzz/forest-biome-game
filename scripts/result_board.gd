@@ -2,8 +2,9 @@ class_name ResultBoard
 extends Control
 ## Layar hasil bersama untuk kuis (quiz.gd) dan mini-game (results.gd):
 ## latar hutan buram, banner VICTORY/DEFEAT, papan kayu berisi bintang +
-## baris [label, nilai] (font Kavoon) + catatan kecil, 1-2 baris pesan di
-## bawah papan, dan deretan tombol gambar (ulangi / rumah / lanjut).
+## baris [label, nilai] (font Kavoon) + catatan kecil + deretan tombol gambar
+## (ulangi / rumah / lanjut), dan 1-2 baris pesan di bawah papan.
+## Tata letak mengikuti desain docs/mockups/kalo_menang.png dan kalo_kalah.png.
 ##
 ## Pemakaian:
 ##   var rb := ResultBoard.new()
@@ -15,34 +16,54 @@ extends Control
 const RESULT_DIR := "res://assets/ui/results/"
 const RESULT_FONT_PATH := "res://assets/fonts/Kavoon-Regular.ttf"
 
-## Tata letak dalam koordinat desain 640x360.
-## Banner di atas, menumpang di tepi atas papan.
-const BANNER_W := 230.0
+## --- Posisi di layar (koordinat desain 640x360) ---
+## Papan kayu memakai proporsi asli result_board.png, tinggi tetap, di tengah.
+const BOARD_H := 262.0
+const BOARD_Y := 46.0
+## Banner di atas papan dan sedikit menimpa tepi atasnya.
 const BANNER_Y := 4.0
-## Papan kayu: tinggi tetap, lebar mengikuti rasio gambar.
-const BOARD_H := 206.0
-const BOARD_Y := 56.0
-## Area kertas putih di dalam result_board.png (pecahan lebar/tinggi gambar).
-## Bintang, baris nilai, dan catatan ditaruh di tengah area ini.
-const PAPER_RECT := Rect2(0.10, 0.345, 0.73, 0.455)
-const STARS_H := 50.0
-const SCORE_FONT_SIZE := 15
-const SCORE_LABEL_COLOR := Color("8a5a2b")
-const SCORE_VALUE_COLOR := Color("4a2a12")
-## Catatan kecil di kertas (mis. bonus kartu), font biasa.
-const NOTE_FONT_SIZE := 10
 ## Pesan di bawah papan: baris 1 (krem) dan baris 2 (kuning, info tambahan).
-const MESSAGE_Y := 264.0
-const MESSAGE2_Y := 281.0
+const MESSAGE_Y := 306.0
+const MESSAGE2_Y := 321.0
+const MESSAGE_FONT_SIZE := 11
+const MESSAGE2_FONT_SIZE := 10
 const MESSAGE_OUTLINE := Color(0.05, 0.1, 0.06, 0.95)
-## Tombol bulat hijau di baris paling bawah; tombol rumah sedikit lebih besar
-## (gambar aslinya juga lebih besar: 240 vs 200 px).
-const BUTTON_SIZE := 40.0
-const HOME_BUTTON_SIZE := 48.0
-const BUTTON_GAP := 16.0
-const BUTTON_CENTER_Y := 314.0
-## Dengan dua baris pesan, tombol digeser sedikit ke bawah.
-const BUTTON_CENTER_Y_2LINES := 326.0
+
+## --- Posisi di dalam papan, dalam piksel gambar result_board.png (1406x1306) ---
+## Diukur dari desain: banner, bintang, dan tombol digambar dengan skala yang
+## sama dengan papan. Semua nilai ikut mengecil bersama BOARD_H.
+## Lebar banner (gambar 992 px, sama skalanya dengan papan).
+const BANNER_W_PX := 992.0
+## Bintang menumpang di tepi atas kertas: setengah di kayu, setengah di kertas.
+const STARS_RECT_PX := Rect2(224, 101, 892, 456)
+## Baris nilai: label rata kiri di ROWS_LEFT, angka rata kanan di ROWS_RIGHT.
+const ROWS_LEFT_PX := 271.0
+const ROWS_RIGHT_PX := 1059.0
+## Titik tengah blok baris (2 baris di desain) dan jarak antarbaris.
+const ROWS_CENTER_Y_PX := 753.0
+const ROW_PITCH_PX := 120.0
+## Ukuran font baris nilai (Kavoon), tinggi huruf kapital sama dengan desain.
+const ROW_FONT_PX := 112.0
+const ROW_COLOR := Color("4a2a12")
+## Catatan kecil di kertas (mis. bonus kartu), font biasa, di bawah baris nilai.
+const NOTE_FONT_SIZE := 10
+const NOTE_COLOR := Color("8a5a2b")
+## Tombol di bagian bawah kertas, di antara dua paku. Rumah lebih besar dan
+## sedikit lebih tinggi di tengah baris 3 tombol (seperti desain).
+const BUTTON_SIZE_PX := 205.0
+const HOME_BUTTON_SIZE_PX := 245.0
+const BUTTON_GAP_PX := 4.0
+const BUTTON_ROW_CENTER_X_PX := 671.0
+const BUTTON_CENTER_Y_PX := 1113.0
+const HOME_CENTER_Y_PX := 1059.0
+## Baris 2 tombol (mis. kuis kalah: ulangi + rumah) tidak punya tombol tengah,
+## jadi semua tombol dibuat sama besar secara visual (setara tombol terbesar)
+## dan sejajar pada satu garis tengah.
+const UNIFORM_BUTTON_COUNT := 2
+const UNIFORM_CENTER_Y_PX := 1086.0
+
+## Cache: file tombol -> pecahan kanvas yang benar-benar terisi gambar.
+static var _art_fill_cache := {}
 
 var _won := true
 var _stars := 0
@@ -51,6 +72,8 @@ var _messages: Array = []
 var _buttons: Array = []
 var _note := ""
 var _value_labels: Array[Label] = []
+## Skala: piksel layar per piksel gambar papan.
+var _k := 1.0
 
 
 ## won: banner menang/kalah. stars: 0-3. rows: [[label, nilai], ...].
@@ -67,15 +90,15 @@ func setup(won: bool, stars: int, rows: Array, messages: Array, buttons: Array, 
 
 
 static func retry_button(on_press: Callable, tip := "Ulangi") -> Dictionary:
-	return {"file": "btn_retry.png", "tip": tip, "size": BUTTON_SIZE, "on_press": on_press}
+	return {"file": "btn_retry.png", "tip": tip, "size": BUTTON_SIZE_PX, "on_press": on_press}
 
 
 static func home_button(on_press: Callable, tip := "Kembali ke Peta") -> Dictionary:
-	return {"file": "btn_home.png", "tip": tip, "size": HOME_BUTTON_SIZE, "on_press": on_press}
+	return {"file": "btn_home.png", "tip": tip, "size": HOME_BUTTON_SIZE_PX, "raised": true, "on_press": on_press}
 
 
 static func next_button(on_press: Callable, tip := "Lanjut") -> Dictionary:
-	return {"file": "btn_next.png", "tip": tip, "size": BUTTON_SIZE, "on_press": on_press}
+	return {"file": "btn_next.png", "tip": tip, "size": BUTTON_SIZE_PX, "on_press": on_press}
 
 
 ## Label nilai baris ke-i (mis. untuk animasi hitung koin).
@@ -106,105 +129,160 @@ func _ready() -> void:
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stage)
 
-	stage.add_child(_build_board())
+	var board := _build_board()
+	stage.add_child(board)
 
-	# Banner digambar setelah papan supaya menumpang di atasnya.
+	# Banner digambar setelah papan supaya menumpang di atasnya. Skalanya sama
+	# dengan papan, di tengah papan.
 	var banner := _texture("result_banner_menang.png" if _won else "result_banner_kalah.png")
-	var banner_h := BANNER_W * banner.texture.get_height() / banner.texture.get_width()
-	banner.position = Vector2((640.0 - BANNER_W) / 2.0, BANNER_Y)
-	banner.size = Vector2(BANNER_W, banner_h)
+	var banner_w := BANNER_W_PX * _k
+	var banner_h := banner_w * banner.texture.get_height() / banner.texture.get_width()
+	banner.position = Vector2(board.position.x + (board.size.x - banner_w) / 2.0, BANNER_Y)
+	banner.size = Vector2(banner_w, banner_h)
 	stage.add_child(banner)
 
 	# Pesan: font biasa, terang dengan garis tepi gelap agar terbaca.
 	for i in mini(_messages.size(), 2):
 		var first := i == 0
 		var msg := UI.label(
-			String(_messages[i]), 13 if first else 12,
+			String(_messages[i]), MESSAGE_FONT_SIZE if first else MESSAGE2_FONT_SIZE,
 			UI.CREAM if first else Color("ffe9a8"), HORIZONTAL_ALIGNMENT_CENTER
 		)
 		msg.add_theme_color_override("font_outline_color", MESSAGE_OUTLINE)
-		msg.add_theme_constant_override("outline_size", 5)
+		msg.add_theme_constant_override("outline_size", 4)
 		msg.position = Vector2(20, MESSAGE_Y if first else MESSAGE2_Y)
-		msg.size = Vector2(600, 20 if first else 18)
+		msg.size = Vector2(600, 16 if first else 15)
 		stage.add_child(msg)
 
-	# Deretan tombol di tengah.
-	var center_y := BUTTON_CENTER_Y if _messages.size() < 2 else BUTTON_CENTER_Y_2LINES
-	var row_w := BUTTON_GAP * float(maxi(_buttons.size() - 1, 0))
-	for spec in _buttons:
-		row_w += float(spec["size"])
-	var x := (640.0 - row_w) / 2.0
-	for spec in _buttons:
-		var side := float(spec["size"])
-		var b := _button(String(spec["file"]), String(spec["tip"]), side)
-		b.position = Vector2(x, center_y - side / 2.0)
-		b.pressed.connect(spec["on_press"])
-		stage.add_child(b)
-		x += side + BUTTON_GAP
 
-
-## Papan kayu berisi gambar bintang (stars_0..3), baris [label, nilai]
-## dengan font Kavoon, dan catatan kecil opsional.
+## Papan kayu (proporsi asli) berisi bintang, baris [label, nilai], catatan
+## kecil, dan deretan tombol. Posisi isi dalam piksel gambar papan x _k.
 func _build_board() -> Control:
 	var board := _texture("result_board.png")
 	var tex := board.texture
-	var board_size := Vector2(BOARD_H * tex.get_width() / tex.get_height(), BOARD_H)
+	_k = BOARD_H / float(tex.get_height())
+	var board_size := Vector2(tex.get_width() * _k, BOARD_H)
 	board.position = Vector2((640.0 - board_size.x) / 2.0, BOARD_Y)
 	board.size = board_size
 
-	var paper := VBoxContainer.new()
-	paper.alignment = BoxContainer.ALIGNMENT_CENTER
-	paper.add_theme_constant_override("separation", 0)
-	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	paper.position = PAPER_RECT.position * board_size
-	paper.size = PAPER_RECT.size * board_size
-	board.add_child(paper)
+	_build_rows(board)
+	_build_buttons(board)
 
-	# Wadah ukuran tetap; gambar bintang di dalamnya dianimasikan (scale),
-	# karena container me-reset scale anak langsungnya.
+	# Bintang terakhir supaya menumpang di atas tepi kertas. Muncul membesar.
 	var star_tex := load(RESULT_DIR + "stars_%d.png" % clampi(_stars, 0, 3)) as Texture2D
-	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(STARS_H * star_tex.get_width() / star_tex.get_height(), STARS_H)
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	paper.add_child(holder)
 	var star_img := TextureRect.new()
 	star_img.texture = star_tex
 	star_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	star_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	star_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	star_img.size = holder.custom_minimum_size
+	star_img.position = STARS_RECT_PX.position * _k
+	star_img.size = STARS_RECT_PX.size * _k
 	star_img.pivot_offset = star_img.size / 2.0
 	star_img.scale = Vector2.ZERO
-	holder.add_child(star_img)
+	board.add_child(star_img)
 	var tw := create_tween()
 	tw.tween_interval(0.2)
 	tw.set_trans(Tween.TRANS_BACK)
 	tw.tween_property(star_img, "scale", Vector2.ONE, 0.4)
+	return board
 
+
+## Baris nilai: label rata kiri dan angka rata kanan, keduanya cokelat tua.
+## Blok baris dipusatkan di ROWS_CENTER_Y_PX; catatan kecil di bawahnya.
+func _build_rows(board: Control) -> void:
 	var font: Font = null
 	if ResourceLoader.exists(RESULT_FONT_PATH):
 		font = load(RESULT_FONT_PATH) as Font
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 0)
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	paper.add_child(grid)
+	var font_size := int(round(ROW_FONT_PX * _k))
+	var pitch := ROW_PITCH_PX * _k
+	var left := ROWS_LEFT_PX * _k
+	var width := (ROWS_RIGHT_PX - ROWS_LEFT_PX) * _k
+	var first_center := ROWS_CENTER_Y_PX * _k - pitch * float(_rows.size() - 1) / 2.0
 	_value_labels.clear()
-	for row in _rows:
-		var key := UI.label(String(row[0]), SCORE_FONT_SIZE, SCORE_LABEL_COLOR)
-		var value := UI.label(String(row[1]), SCORE_FONT_SIZE, SCORE_VALUE_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in _rows.size():
+		var row: Array = _rows[i]
+		var center_y := first_center + pitch * float(i)
+		var key := UI.label(String(row[0]), font_size, ROW_COLOR)
+		var value := UI.label(String(row[1]), font_size, ROW_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
 		for l in [key, value]:
 			if font != null:
 				l.add_theme_font_override("font", font)
-			grid.add_child(l)
+			# Kilau terang tipis di bawah huruf, seperti desain.
+			l.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.55))
+			l.add_theme_constant_override("shadow_offset_x", 0)
+			l.add_theme_constant_override("shadow_offset_y", 1)
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l.position = Vector2(left, center_y - pitch / 2.0)
+			l.size = Vector2(width, pitch)
+			board.add_child(l)
 		_value_labels.append(value)
 
 	if _note != "":
-		var note := UI.label(_note, NOTE_FONT_SIZE, SCORE_LABEL_COLOR, HORIZONTAL_ALIGNMENT_CENTER)
-		paper.add_child(note)
-	return board
+		var note := UI.label(_note, NOTE_FONT_SIZE, NOTE_COLOR, HORIZONTAL_ALIGNMENT_CENTER)
+		var note_y := first_center + pitch * (float(_rows.size()) - 0.5)
+		note.position = Vector2(left, note_y)
+		note.size = Vector2(width, 14)
+		board.add_child(note)
+
+
+## Deretan tombol di bagian bawah kertas, dipusatkan di BUTTON_ROW_CENTER_X_PX.
+func _build_buttons(board: Control) -> void:
+	var uniform := _buttons.size() == UNIFORM_BUTTON_COUNT
+	var sides := _button_sides()
+	var gap := BUTTON_GAP_PX * _k
+	var row_w := gap * float(maxi(_buttons.size() - 1, 0))
+	for side in sides:
+		row_w += side
+	var x := BUTTON_ROW_CENTER_X_PX * _k - row_w / 2.0
+	for i in _buttons.size():
+		var spec: Dictionary = _buttons[i]
+		var side: float = sides[i]
+		var center_px := UNIFORM_CENTER_Y_PX
+		if not uniform:
+			center_px = HOME_CENTER_Y_PX if spec.get("raised", false) else BUTTON_CENTER_Y_PX
+		var b := _button(String(spec["file"]), String(spec["tip"]), side)
+		b.position = Vector2(x, center_px * _k - side / 2.0)
+		b.pressed.connect(spec["on_press"])
+		board.add_child(b)
+		x += side + gap
+
+
+## Ukuran kotak tiap tombol (piksel layar). Biasanya "size" dari spec x _k
+## (rumah lebih besar di tengah baris 3 tombol). Pada baris 2 tombol, kotak
+## disesuaikan dengan area gambar yang terlihat supaya semua tombol tampak
+## sama besar, walau padding transparan tiap PNG berbeda.
+func _button_sides() -> Array[float]:
+	var sides: Array[float] = []
+	for spec in _buttons:
+		sides.append(float(spec["size"]) * _k)
+	if _buttons.size() != UNIFORM_BUTTON_COUNT:
+		return sides
+	var target := 0.0
+	for i in _buttons.size():
+		target = maxf(target, sides[i] * _art_fill(String(_buttons[i]["file"])))
+	for i in _buttons.size():
+		sides[i] = target / _art_fill(String(_buttons[i]["file"]))
+	return sides
+
+
+## Pecahan kanvas gambar tombol yang tidak transparan (sisi terpanjang).
+static func _art_fill(file: String) -> float:
+	if _art_fill_cache.has(file):
+		return _art_fill_cache[file]
+	var fill := 1.0
+	var tex := load(RESULT_DIR + file) as Texture2D
+	var img := tex.get_image() if tex != null else null
+	if img != null and img.get_width() > 0:
+		if img.is_compressed():
+			img.decompress()
+		var used := img.get_used_rect()
+		if used.size.x > 0 and used.size.y > 0:
+			fill = maxf(
+				float(used.size.x) / img.get_width(),
+				float(used.size.y) / img.get_height()
+			)
+	_art_fill_cache[file] = fill
+	return fill
 
 
 func _texture(file: String) -> TextureRect:

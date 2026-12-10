@@ -40,6 +40,25 @@ const HUJAN_PARALLAX_FACTORS := {
 	"Foreground": 0.15,
 }
 
+## HUD atas: kapsul koin (kiri), banner nama biome (tengah, sementara), Jeda (kanan).
+const HUD_TOP := 6.0
+## Tinggi kapsul koin dan tombol Jeda. Kalau teks Jeda butuh lebih tinggi,
+## kapsul koin mengikuti tinggi Jeda.
+const HUD_HEIGHT := 32.0
+## Angka koin memakai font peta (Kavoon), gaya sama dengan koin di peta.
+const HUD_COIN_FONT_PATH := "res://assets/fonts/Kavoon-Regular.ttf"
+## Kapsul koin: latar gelap lebih pekat + garis tepi krem tipis, supaya tetap
+## jelas di latar gelap (Hutan Hujan) maupun terang (Sabana).
+const HUD_CAPSULE_BG := Color(0.03, 0.06, 0.04, 0.72)
+const HUD_CAPSULE_BORDER := Color(0.949, 0.918, 0.847, 0.55)
+## Banner nama biome: tampil saat masuk, lalu memudar.
+const NAME_BANNER_HOLD := 2.5
+const NAME_BANNER_FADE := 0.6
+## Warna papan kayu, sama dengan tombol papan kayu (assets/ui_theme.tres).
+const WOOD_BG := Color(0.8627, 0.7216, 0.4667, 1)
+const WOOD_BORDER := Color(0.4314, 0.2706, 0.1255, 1)
+const WOOD_TEXT := Color(0.2902, 0.1647, 0.0627, 1)
+
 var biome_id := "hujan"
 var data: Dictionary
 
@@ -58,6 +77,8 @@ var _gate_popup: Control
 var _briefing: Control
 var _slot_label: Label
 var _hint_label: Label
+var _coin_label: Label
+var _name_banner: PanelContainer
 var _hint_hidden := false
 var _pause_menu: Control
 var _paused := false
@@ -404,30 +425,24 @@ func _build_hud() -> void:
 	_hud.layer = 10
 	add_child(_hud)
 
-	var top := UI.hbox(10)
-	top.position = Vector2(8, 6)
-	_hud.add_child(top)
-
-	var name_l := UI.label(String(data["name"]), 16, Color("eef2e6"))
-	name_l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
-	name_l.add_theme_constant_override("outline_size", 4)
-	top.add_child(name_l)
-
-	var coin_l := UI.label("Koin: %d" % GameState.coins, 15, UI.GOLD)
-	coin_l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-	coin_l.add_theme_constant_override("outline_size", 5)
-	top.add_child(coin_l)
-
-	var pause_btn := UI.button("Jeda", 14, Vector2(70, 30))
-	pause_btn.position = Vector2(560, 6)
+	# Tombol Jeda di kanan atas (tepi kanan x=630). Dibuat dulu supaya tinggi
+	# kapsul koin bisa mengikuti tingginya.
+	var pause_btn := UI.button("Jeda", 14, Vector2(70, HUD_HEIGHT))
 	pause_btn.pressed.connect(_set_paused.bind(true))
 	_hud.add_child(pause_btn)
-	# Teks MagicSound lebih lebar dari 70 px: tepi kanan tetap di x=630.
+	_slim_wood_button(pause_btn)
 	pause_btn.reset_size()
-	pause_btn.position.x = 630.0 - pause_btn.size.x
+	var hud_h := maxf(HUD_HEIGHT, pause_btn.size.y)
+	pause_btn.size.y = hud_h
+	pause_btn.position = Vector2(630.0 - pause_btn.size.x, HUD_TOP)
+	pause_btn.pivot_offset = pause_btn.size / 2.0
 
+	_hud.add_child(_build_coin_capsule(hud_h))
+	_build_name_banner(hud_h)
+
+	# Petunjuk di bawah baris HUD, jadi tidak bertabrakan dengan banner nama.
 	_hint_label = UI.label(String(data["hint"]), 14, Color("eef2e6"), HORIZONTAL_ALIGNMENT_CENTER, 520)
-	_hint_label.position = Vector2(60, 42)
+	_hint_label.position = Vector2(60, HUD_TOP + hud_h + 6.0)
 	_hint_label.size = Vector2(520, 30)
 	_hint_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	_hint_label.add_theme_constant_override("outline_size", 5)
@@ -437,6 +452,97 @@ func _build_hud() -> void:
 	tw.tween_property(_hint_label, "modulate:a", 0.0, 1.0)
 
 	_build_dialog()
+
+
+## Tombol papan kayu versi pipih untuk baris HUD: padding atas-bawah theme
+## dikurangi (khusus tombol ini) supaya setinggi kapsul koin.
+func _slim_wood_button(b: Button) -> void:
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb := b.get_theme_stylebox(state)
+		if sb == null:
+			continue
+		var slim := sb.duplicate() as StyleBox
+		slim.content_margin_top = 2.0
+		slim.content_margin_bottom = 2.0
+		b.add_theme_stylebox_override(state, slim)
+
+
+## Kapsul koin kiri atas: latar gelap semi-transparan, ikon koin + angka
+## (gaya sama dengan koin di peta). Angka ikut berubah saat koin berubah.
+func _build_coin_capsule(height: float) -> PanelContainer:
+	var capsule := PanelContainer.new()
+	capsule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = HUD_CAPSULE_BG
+	sb.border_color = HUD_CAPSULE_BORDER
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(int(height / 2.0))
+	sb.content_margin_left = 6.0
+	sb.content_margin_right = 12.0
+	capsule.add_theme_stylebox_override("panel", sb)
+	capsule.position = Vector2(8, HUD_TOP)
+	capsule.custom_minimum_size = Vector2(0, height)
+
+	var row := UI.hbox(6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	capsule.add_child(row)
+	var icon := CoinIcon.new()
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+
+	_coin_label = UI.label("%d" % GameState.coins, 16, Color.WHITE)
+	_coin_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_coin_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_coin_label.add_theme_color_override("font_outline_color", Color(0.1176, 0.2392, 0.1608, 1))
+	_coin_label.add_theme_constant_override("outline_size", 5)
+	if ResourceLoader.exists(HUD_COIN_FONT_PATH):
+		_coin_label.add_theme_font_override("font", load(HUD_COIN_FONT_PATH) as Font)
+	row.add_child(_coin_label)
+	GameState.coins_changed.connect(_on_coins_changed)
+	return capsule
+
+
+func _on_coins_changed(total: int) -> void:
+	if _coin_label != null:
+		_coin_label.text = "%d" % total
+
+
+## Banner kayu kecil berisi nama biome di tengah atas: turun dan muncul saat
+## masuk biome, tampil NAME_BANNER_HOLD detik, lalu memudar dan disembunyikan.
+func _build_name_banner(height: float) -> void:
+	_name_banner = PanelContainer.new()
+	_name_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = WOOD_BG
+	sb.border_color = WOOD_BORDER
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 4
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 16.0
+	sb.content_margin_right = 16.0
+	sb.content_margin_top = 2.0
+	sb.content_margin_bottom = 2.0
+	_name_banner.add_theme_stylebox_override("panel", sb)
+
+	var name_l := UI.label(String(data["name"]), 14, WOOD_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	name_l.theme_type_variation = &"TitleLabel"  # MagicSound
+	name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_name_banner.add_child(name_l)
+	_name_banner.custom_minimum_size = Vector2(0, height)
+	_hud.add_child(_name_banner)
+	_name_banner.reset_size()
+	_name_banner.position = Vector2((640.0 - _name_banner.size.x) / 2.0, HUD_TOP - 10.0)
+	_name_banner.modulate.a = 0.0
+
+	var tw := create_tween()
+	tw.tween_property(_name_banner, "modulate:a", 1.0, 0.3)
+	tw.parallel().tween_property(_name_banner, "position:y", HUD_TOP, 0.3) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(NAME_BANNER_HOLD)
+	tw.tween_property(_name_banner, "modulate:a", 0.0, NAME_BANNER_FADE)
+	tw.tween_callback(_name_banner.hide)
 
 
 func _build_dialog() -> void:
@@ -863,7 +969,9 @@ func _build_pause_menu() -> Control:
 
 	var v := UI.vbox(10)
 	box.add_child(v)
-	v.add_child(UI.label("Istirahat sejenak", 20, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER))
+	# Judul menu Jeda: nama biome (MagicSound), lalu keterangan kecil.
+	v.add_child(UI.title(String(data["name"]), 18))
+	v.add_child(UI.label("Istirahat sejenak", 14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER))
 
 	var resume := UI.button("Lanjutkan", 16)
 	resume.pressed.connect(_set_paused.bind(false))

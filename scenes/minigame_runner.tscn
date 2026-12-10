@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/minigame_runner.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/placeholder.gd" id="2_ph"]
@@ -7,6 +7,9 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/minigames/hujan/challenge_tiger.png" id="5_tiger"]
 [ext_resource type="Texture2D" path="res://assets/sprites/minigames/hujan/challenge_rock.png" id="6_rock"]
 [ext_resource type="Texture2D" path="res://assets/sprites/minigames/hujan/challenge_log.png" id="7_log"]
+[ext_resource type="Texture2D" path="res://assets/ui/screens/BG_Decor 1.png" id="8_px_bg"]
+[ext_resource type="Texture2D" path="res://assets/ui/screens/Middle_Decor 1.png" id="9_px_mid"]
+[ext_resource type="Texture2D" path="res://assets/ui/screens/Foreground 1.png" id="10_px_fg"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
 size = Vector2(1600, 32)
@@ -24,6 +27,74 @@ mouse_filter = 2
 color = Color(0.0824, 0.2078, 0.1647, 1)
 script = ExtResource("2_ph")
 art = ExtResource("3_bg")
+
+[node name="Parallax" type="Node2D" parent="Placeholders"]
+
+[node name="Base" type="ColorRect" parent="Placeholders/Parallax"]
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+color = Color(0.0471, 0.0784, 0.0392, 1)
+
+[node name="BG_Decor" type="Node2D" parent="Placeholders/Parallax"]
+
+[node name="A" type="TextureRect" parent="Placeholders/Parallax/BG_Decor"]
+offset_top = -95.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("8_px_bg")
+expand_mode = 1
+
+[node name="B" type="TextureRect" parent="Placeholders/Parallax/BG_Decor"]
+offset_left = 640.0
+offset_top = -95.0
+offset_right = 1280.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("8_px_bg")
+expand_mode = 1
+flip_h = true
+
+[node name="Middle_Decor" type="Node2D" parent="Placeholders/Parallax"]
+
+[node name="A" type="TextureRect" parent="Placeholders/Parallax/Middle_Decor"]
+offset_top = -95.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("9_px_mid")
+expand_mode = 1
+
+[node name="B" type="TextureRect" parent="Placeholders/Parallax/Middle_Decor"]
+offset_left = 640.0
+offset_top = -95.0
+offset_right = 1280.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("9_px_mid")
+expand_mode = 1
+flip_h = true
+
+[node name="Foreground" type="Node2D" parent="Placeholders/Parallax"]
+
+[node name="A" type="TextureRect" parent="Placeholders/Parallax/Foreground"]
+offset_top = -74.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("10_px_fg")
+expand_mode = 1
+
+[node name="B" type="TextureRect" parent="Placeholders/Parallax/Foreground"]
+offset_left = 640.0
+offset_top = -74.0
+offset_right = 1280.0
+offset_bottom = 360.0
+mouse_filter = 2
+texture = ExtResource("10_px_fg")
+expand_mode = 1
+flip_h = true
 
 [node name="BgTrees" type="Node2D" parent="Placeholders"]
 
