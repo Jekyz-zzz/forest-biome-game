@@ -125,6 +125,12 @@ Catatan:
   Peta, Menu Utama. Kedua tombol keluar memakai popup konfirmasi yang sama
   (`scripts/confirm_popup.gd`, tombol Ya / Batal). Esc/P saat konfirmasi
   terbuka = Batal.
+- **HUD atas** (dibuat lewat kode di `_build_hud()`): kapsul koin di kiri atas (latar gelap
+  semi-transparan `HUD_CAPSULE_BG`, ikon `coin.png` + angka Kavoon seperti koin di peta), tombol
+  Jeda di kanan atas, sejajar dan setinggi kapsul (`HUD_TOP`, `HUD_HEIGHT` = 32 px; kalau teks Jeda
+  butuh lebih tinggi, kapsul ikut). Nama biome tampil sebagai banner papan kayu kecil di tengah atas
+  saat masuk biome, lalu memudar (`NAME_BANNER_HOLD`, `NAME_BANNER_FADE`), dan menjadi judul menu
+  Jeda explore. Teks petunjuk ada di bawah baris HUD.
 - Panjang level dan posisi gerbang ada di konstanta `scripts/explore.gd`
   (`GATE_X`, panjang tanah). Kursor/tombol HUD tetap di layar.
 
@@ -226,10 +232,18 @@ saat gagal. Koin dan status "saved" tetap hanya saat menang (`minigame_base._fin
 
 - Gambar harus **PNG transparan** (latar di luar tombol/papan tidak boleh putih).
 - `stars_1.png` saat ini **sementara**, dibuat dari stars_0 + stars_3 (tengah emas). Timpa dengan versi final.
-- Pesan di bawah papan: maksimal 2 baris; baris 2 berwarna kuning dan tombol otomatis turun sedikit.
-- Angka dan label memakai Kavoon. Posisi/ukuran diatur konstanta di atas `result_board.gd`:
-  `BANNER_W`, `BOARD_H`, `BOARD_Y`, `PAPER_RECT` (area kertas dalam pecahan gambar papan),
-  `STARS_H`, `MESSAGE_Y`, `BUTTON_SIZE`, `HOME_BUTTON_SIZE`, `BUTTON_CENTER_Y`.
+- Tata letak mengikuti desain `docs/mockups/kalo_menang.png` / `kalo_kalah.png`. Papan memakai
+  proporsi asli `result_board.png` (tidak diregangkan); banner sedikit menimpa tepi atas papan.
+  Bintang menumpang di tepi atas kertas, label rata kiri dan angka rata kanan (keduanya cokelat
+  tua, Kavoon), tombol di bawah kertas di antara dua paku. Baris 3 tombol: rumah lebih besar dan
+  sedikit lebih tinggi. Baris 2 tombol (kuis kalah): sama besar dan sejajar.
+- Pesan di bawah papan: maksimal 2 baris (11 px dan 10 px); baris 2 berwarna kuning.
+- Posisi di dalam papan diatur konstanta `*_PX` di atas `result_board.gd`, dalam **piksel gambar
+  `result_board.png`** (1406×1306), jadi ikut mengecil bersama `BOARD_H`: `STARS_RECT_PX`,
+  `ROWS_LEFT_PX`/`ROWS_RIGHT_PX`, `ROWS_CENTER_Y_PX`, `ROW_PITCH_PX`, `ROW_FONT_PX`,
+  `BUTTON_SIZE_PX`, `HOME_BUTTON_SIZE_PX`, `BUTTON_CENTER_Y_PX`, `HOME_CENTER_Y_PX`,
+  `UNIFORM_CENTER_Y_PX`. Posisi di layar: `BOARD_H`, `BOARD_Y`, `BANNER_Y`, `MESSAGE_Y`.
+  Kalau gambar papan diganti dengan tata letak kertas berbeda, ukur ulang nilai `*_PX`.
 - Cek tampilan: `tools/screenshot_ui.tscn -- --only=quiz,results`
   (hasil `ui_<tag>_quiz_score_<N>benar.png`, `ui_<tag>_results_1..3/bonus/kalah.png`).
 

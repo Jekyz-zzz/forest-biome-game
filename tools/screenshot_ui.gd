@@ -327,6 +327,14 @@ func _shot_explore() -> void:
 	add_child(ex)
 	await _settle()
 	await _shot("explore")
+	# Banner nama biome: tampil penuh, lalu sudah memudar (lihat NAME_BANNER_HOLD).
+	await get_tree().create_timer(0.5).timeout
+	await _shot("explore_banner")
+	print("[screenshot_ui] HUD explore: koin %s, banner %s, petunjuk y=%.0f" % [
+		ex._coin_label.get_parent().get_parent().get_global_rect(),
+		ex._name_banner.get_global_rect(), ex._hint_label.position.y])
+	await get_tree().create_timer(3.2).timeout
+	await _shot("explore_banner_hilang")
 	await _shot_pause_and_confirm(ex, "explore")
 	ex._open_dialog(0)
 	await _settle()
