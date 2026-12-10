@@ -4,6 +4,7 @@ extends MinigameBase
 ##
 ## Semua placeholder ada sebagai node ColorRect di scenes/minigame_runner.tscn:
 ## - Placeholders/Sky, Ground, Moss, BgTrees
+## - Placeholders/Parallax: latar Hutan Hujan 3 lapis yang bergulir otomatis
 ## - Placeholders/TigerPrototype, RockPrototype, LogPrototype
 ## Geser / ubah ukurannya langsung di editor. Isi properti "Art" pada node
 ## Placeholder untuk mengganti blok warna dengan gambar.
@@ -21,6 +22,13 @@ extends MinigameBase
 @export var tiger_creep_base := 2.0
 @export var tiger_creep_bonus := 4.0
 @export var jump_velocity := -430.0
+## Kecepatan gulir tiap lapisan Placeholders/Parallax, sebagai pecahan dari
+## kecepatan lari (_speed). Belakang paling lambat, depan paling cepat.
+@export var parallax_factors := {
+	"BG_Decor": 0.12,
+	"Middle_Decor": 0.30,
+	"Foreground": 0.55,
+}
 
 var _player: CharacterBody2D
 var _tiger: Node2D
@@ -28,6 +36,11 @@ var _tiger_x := -160.0
 var _obstacles: Array[Node2D] = []
 var _bg_root: Node2D
 var _bg_trees: Array[Node2D] = []
+var _parallax: Node2D
+## Jarak gulir total latar (px pada kecepatan lari penuh).
+var _parallax_scroll := 0.0
+## Lapisan parallax -> panjang satu putaran (A + B cermin).
+var _parallax_periods := {}
 var _spawn_timer := 1.4
 var _elapsed := 0.0
 var _hits := 0
@@ -63,6 +76,7 @@ func _build_world() -> void:
 			if child is Node2D:
 				_bg_trees.append(child)
 		_bg_root.visible = sky == null or sky.art == null
+	_setup_parallax(sky)
 
 	var ground_art := get_node_or_null("Placeholders/Ground") as Placeholder
 	var moss := get_node_or_null("Placeholders/Moss") as CanvasItem
@@ -108,6 +122,42 @@ func _build_world() -> void:
 	_hud_layer.add_child(_danger_label)
 
 
+## Latar bergulir: kalau Placeholders/Parallax ada, latar diam (Sky/start.png)
+## dan pohon blok disembunyikan. Tiap lapisan punya A dan B (B dicerminkan,
+## jadi piksel di sambungan selalu sama). Salinan ketiga A2 ditambahkan di
+## sini supaya layar tetap tertutup saat lapisan sudah bergeser satu putaran.
+func _setup_parallax(sky: CanvasItem) -> void:
+	_parallax = get_node_or_null("Placeholders/Parallax") as Node2D
+	if _parallax == null or not _parallax.visible:
+		_parallax = null
+		return
+	if sky != null:
+		sky.visible = false
+	if _bg_root != null:
+		_bg_root.visible = false
+	for layer in _parallax.get_children():
+		var a := layer.get_node_or_null("A") as Control
+		var b := layer.get_node_or_null("B") as Control
+		if a == null or b == null:
+			continue
+		var period := (b.position.x - a.position.x) * 2.0
+		if period <= 0.0:
+			continue
+		var a2 := a.duplicate() as Control
+		a2.name = "A2"
+		layer.add_child(a2)
+		a2.position = a.position + Vector2(period, 0.0)
+		_parallax_periods[layer] = period
+	_update_parallax()
+
+
+func _update_parallax() -> void:
+	for layer in _parallax_periods:
+		var factor := float(parallax_factors.get(str(layer.name), 0.0))
+		var period: float = _parallax_periods[layer]
+		(layer as Node2D).position.x = -fmod(_parallax_scroll * factor, period)
+
+
 func _marker_position(node_name: String, fallback: Vector2) -> Vector2:
 	var marker := get_node_or_null(node_name) as Node2D
 	return marker.position if marker != null else fallback
@@ -118,7 +168,11 @@ func _game_tick(delta: float) -> void:
 	var progress := clampf(_elapsed / duration, 0.0, 1.0)
 	_speed = base_speed + max_speed_bonus * progress
 
-	# Latar bergerak.
+	# Latar bergerak. Hanya dipanggil saat game berjalan, jadi otomatis
+	# berhenti saat Jeda, game over, selesai, dan selama kartu Freeze.
+	if _parallax != null:
+		_parallax_scroll += _speed * delta
+		_update_parallax()
 	if _bg_root != null and _bg_root.visible:
 		for d in _bg_trees:
 			d.position.x -= _speed * 0.35 * delta
