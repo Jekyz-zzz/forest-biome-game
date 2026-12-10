@@ -37,6 +37,7 @@ func _ready() -> void:
 	if _want("map"): await _shot_map()
 	if _want("quiz"): await _shot_quiz()
 	if _want("shop"): await _shot_shop()
+	if _want("shop_spam"): await _check_shop_spam()
 	if _want("results"): await _shot_results()
 	if _want("explore"):
 		await _shot_explore()
@@ -254,6 +255,114 @@ func _shot_shop() -> void:
 
 	GameState.coins = saved_coins
 	GameState.purchase_counts = saved_counts
+
+
+## --only=shop_spam : tombol Beli ditekan beruntun saat koin 0. Label koin
+## harus kembali tepat ke posisi semula, pesan tidak boleh menumpuk/berkedip
+## dan tidak menimpa bingkai panel. Koin hanya diubah di memori (tidak disimpan).
+func _check_shop_spam() -> void:
+	var saved_coins := GameState.coins
+	GameState.coins = 0
+	var shop := (load("res://scenes/shop.tscn") as PackedScene).instantiate()
+	add_child(shop)
+	await _settle()
+	await get_tree().create_timer(0.5).timeout
+	var label: Label = shop._coin_label
+	var buy := _find_button(shop._items_box, "Beli")
+	var rest := label.position
+	var problems: PackedStringArray = []
+	print("[screenshot_ui] toko: label koin awal %s, rect %s" % [rest, label.get_global_rect()])
+	await _shot("shop_spam_awal")
+
+	# A) 20 klik di frame yang sama (tanpa await).
+	var line := PackedStringArray()
+	for i in 20:
+		buy.pressed.emit()
+		line.append("%.1f" % label.position.x)
+	print("[screenshot_ui] A) 20 klik satu frame, x setelah tiap klik: %s" % ", ".join(line))
+	await get_tree().create_timer(1.0).timeout
+	_shop_check_rest(label, rest, "A", problems)
+
+	# B) 20 klik di frame berturut-turut (satu klik per frame).
+	line = PackedStringArray()
+	var alphas := PackedStringArray()
+	var prev_alpha := -1.0
+	var drops := 0
+	for i in 20:
+		buy.pressed.emit()
+		await get_tree().process_frame
+		line.append("%.1f" % label.position.x)
+		var a := _visible_alpha(shop._toast_label, shop)
+		alphas.append("%.2f" % a)
+		if prev_alpha >= 0.0 and a < prev_alpha - 0.05:
+			drops += 1  # pesan meredup lagi padahal masih di-spam = berkedip
+		prev_alpha = a
+		if i == 10:
+			await _shot("shop_spam_tengah")
+	print("[screenshot_ui] B) 20 klik per frame, x setelah tiap klik: %s" % ", ".join(line))
+	print("[screenshot_ui] pesan: alpha per frame %s" % ", ".join(alphas))
+	if drops > 0:
+		problems.append("pesan berkedip (meredup %d kali saat di-spam)" % drops)
+	var toasts := 0
+	for c in shop.find_children("*", "Label", true, false):
+		if (c as Label).text == "Koin belum cukup. Selamatkan hutan dulu, ya!":
+			toasts += 1
+	if toasts != 1:
+		problems.append("pesan ada %d" % toasts)
+	var toast_rect: Rect2 = shop._toast_label.get_global_rect()
+	if shop._toast_label.get_parent() is PanelContainer:
+		toast_rect = (shop._toast_label.get_parent() as Control).get_global_rect()
+	for panel in shop.find_children("*", "PanelContainer", false, false):
+		var r := (panel as Control).get_global_rect()
+		if panel != shop._toast_label.get_parent() and r.size.y > 200.0 and r.intersects(toast_rect):
+			problems.append("pesan menimpa panel %s" % r)
+	print("[screenshot_ui] pesan: %d label, rect %s" % [toasts, toast_rect])
+	await get_tree().create_timer(1.0).timeout
+	_shop_check_rest(label, rest, "B", problems)
+	await _shot("shop_spam_akhir")
+
+	# C) Teks koin berubah (label melebar ke kiri), lalu spam lagi: label harus
+	# kembali ke posisi istirahat yang baru, bukan yang lama.
+	if shop.has_method("_remember_coin_rest"):
+		shop._on_coins_changed(12345)
+		await _settle()
+		var rest_c := label.position
+		for i in 20:
+			buy.pressed.emit()
+			await get_tree().process_frame
+		await get_tree().create_timer(1.0).timeout
+		_shop_check_rest(label, rest_c, "C (Koin: 12345)", problems)
+		shop._on_coins_changed(0)
+	print("[screenshot_ui] toko spam: %s" % ("OK" if problems.is_empty() else "MASALAH: " + ", ".join(problems)))
+	shop.queue_free()
+	await get_tree().process_frame
+	GameState.coins = saved_coins
+
+
+func _shop_check_rest(label: Label, rest: Vector2, tag: String, problems: PackedStringArray) -> void:
+	var ok := label.position == rest
+	print("[screenshot_ui] %s) setelah selesai: x %.2f (awal %.2f) %s, rect %s" % [
+		tag, label.position.x, rest.x, "SAMA" if ok else "BERGESER", label.get_global_rect()])
+	if not ok:
+		problems.append("%s: label koin bergeser %.2f px" % [tag, label.position.x - rest.x])
+
+
+func _find_button(root: Node, text: String) -> Button:
+	for c in root.find_children("*", "Button", true, false):
+		if (c as Button).text == text:
+			return c
+	return null
+
+
+## Alpha yang terlihat (modulate node ini dikali semua induknya sampai stop).
+func _visible_alpha(node: CanvasItem, stop: Node) -> float:
+	var a := 1.0
+	var n: Node = node
+	while n != null and n != stop:
+		if n is CanvasItem:
+			a *= (n as CanvasItem).modulate.a
+		n = n.get_parent()
+	return a
 
 
 func _shot_shop_state(shot_name: String) -> void:
