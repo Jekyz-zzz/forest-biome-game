@@ -54,6 +54,9 @@ Catatan:
 - Jendela menu **1350 x 960** (area desain **640 x 455**). Saat masuk gameplay,
   jendela kembali ke **1440 x 810**.
 - **SETTING** membuka popup musik/efek suara. **EXIT** menutup game.
+- Popup pengaturan adalah komponen bersama `scenes/settings_popup.tscn`
+  (`scripts/settings_popup.gd`), dipakai juga oleh tombol Setting di peta.
+  Ubah tampilannya di situ saja, maka menu utama dan peta ikut berubah.
 
 ## 3. Peta (`scenes/map.tscn`)
 
@@ -62,6 +65,8 @@ Catatan:
 | Gambar latar peta | Pilih node **Map** → Inspector → **Background** → *Load* gambar, atau timpa `assets/placeholders/map_background.png`. |
 | Font UI peta | `assets/fonts/Kavoon-Regular.ttf`, diatur lewat `MAP_FONT_PATH` di `scripts/map.gd`. |
 | Ikon koin | Timpa `assets/ui/icons/coin.png` (otomatis dipusatkan di kotak 20×20). |
+| Tombol Setting | Node `TopBar/SettingButton` (pojok kanan atas, ukuran sama dengan Shop 72×62). Geser di viewport. Membuka popup pengaturan bersama. |
+| Ikon Setting | Taruh `assets/ui/buttons/btn_setting.png`, otomatis dipakai (dipusatkan, rasio dijaga) tanpa ubah kode. Selama file belum ada, child `GearIcon` menggambar papan kayu + roda gigi. |
 | Posisi zona | Pilih **Zones/ZoneHujan**, **ZoneSabana**, atau **ZoneMangrove** → drag di viewport. |
 | Ukuran zona | Tarik handle, atau atur `offset_left/top/right/bottom`. |
 | Gambar zona | Pilih zona → properti **Art** → *Load*, atau timpa `assets/placeholders/zone_hujan.png`, `zone_sabana.png`, `zone_mangrove.png`. |
@@ -116,6 +121,10 @@ Catatan:
 - Popup info muncul otomatis saat pemain masuk area objek, dan hilang sendiri
   saat pemain keluar area. Tidak ada tombol "Tutup"; pemain tetap bebas
   berjalan. Masuk lagi ke area yang sama akan memunculkan popup kembali.
+- **Menu Jeda** (explore dan semua mini-game): Lanjutkan, Ulangi, Keluar ke
+  Peta, Menu Utama. Kedua tombol keluar memakai popup konfirmasi yang sama
+  (`scripts/confirm_popup.gd`, tombol Ya / Batal). Esc/P saat konfirmasi
+  terbuka = Batal.
 - Panjang level dan posisi gerbang ada di konstanta `scripts/explore.gd`
   (`GATE_X`, panjang tanah). Kursor/tombol HUD tetap di layar.
 

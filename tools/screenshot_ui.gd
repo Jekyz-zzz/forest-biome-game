@@ -44,7 +44,8 @@ func _ready() -> void:
 		await _shot_explore_objects("sabana")
 		await _shot_explore_objects("mangrove")
 	if _want("runner"): await _shot_runner()
-	if _want("fire"): await _shot_simple("res://scenes/minigame_fire.tscn", "fire", 2.0)
+	if _want("fire"): await _shot_minigame("res://scenes/minigame_fire.tscn", "sabana", "fire")
+	if _want("trash"): await _shot_minigame("res://scenes/minigame_trash.tscn", "mangrove", "trash")
 
 	print("[screenshot_ui] selesai")
 	get_tree().quit()
@@ -140,19 +141,9 @@ func _shot_main_menu() -> void:
 		r.queue_free()
 	await get_tree().process_frame
 
-	menu._open_settings()
+	var popup: SettingsPopup = menu._open_settings()
 	await _settle()
-	# 4 kombinasi musik x efek (tampilan saja; _on_toggle/save tidak dipanggil).
-	var icons := menu.find_children("*", "TextureButton", true, false)
-	for combo in [[true, true], [true, false], [false, true], [false, false]]:
-		for i in icons.size():
-			var icon := icons[i] as TextureButton
-			var on: bool = combo[i]
-			icon.set_pressed_no_signal(on)
-			var status := icon.get_parent().get_child(1) as Label
-			menu._show_toggle_state(icon, status, ["Musik", "Efek Suara"][i], on)
-		await _settle()
-		await _shot("settings_musik_%s_efek_%s" % ["nyala" if combo[0] else "mati", "nyala" if combo[1] else "mati"])
+	await _shot_settings_combos(popup, "settings")
 	menu._open_credits()
 	await _settle()
 	await _shot("main_menu_credits")
@@ -170,11 +161,38 @@ func _shot_simple(path: String, shot_name: String, wait := 0.0) -> void:
 	await get_tree().process_frame
 
 
+## 4 kombinasi musik x efek di popup pengaturan (tampilan saja;
+## _on_toggle/save tidak dipanggil).
+func _shot_settings_combos(popup: SettingsPopup, prefix: String, combos := [[true, true], [true, false], [false, true], [false, false]]) -> void:
+	var icons := popup.find_children("*", "TextureButton", true, false)
+	for combo in combos:
+		for i in icons.size():
+			var icon := icons[i] as TextureButton
+			var on: bool = combo[i]
+			icon.set_pressed_no_signal(on)
+			var status := icon.get_parent().get_child(1) as Label
+			popup._show_toggle_state(icon, status, ["Musik", "Efek Suara"][i], on)
+		await _settle()
+		await _shot("%s_musik_%s_efek_%s" % [prefix, "nyala" if combo[0] else "mati", "nyala" if combo[1] else "mati"])
+
+
 func _shot_map() -> void:
+	# Hanya di memori: cegah popup ending menutupi peta (tidak disimpan).
+	GameState.ending_shown = true
 	var map := (load("res://scenes/map.tscn") as PackedScene).instantiate()
 	add_child(map)
 	await _settle()
 	await _shot("map")
+	_hover(map.get_node("TopBar/SettingButton"))
+	await get_tree().create_timer(0.4).timeout
+	await _shot("map_setting_hover")
+	_hover(map.get_node("TitleArt"))  # lepas hover
+	var popup: SettingsPopup = map._open_settings()
+	await _settle()
+	await _shot("map_settings")
+	await _shot_settings_combos(popup, "map_settings", [[false, true]])
+	popup.queue_free()
+	await _settle()
 	map._on_zone_pressed("hujan")
 	await _settle()
 	await _shot("map_popup")
@@ -244,6 +262,12 @@ func _shot_intro_slides() -> void:
 
 
 func _shot_explore_objects(biome_id: String) -> void:
+	# Bioma terkunci (mis. Mangrove dengan MANGROVE_ALWAYS_LOCKED) dilewati:
+	# explore.gd akan memanggil change_scene_to_file ke peta, yang mengganti
+	# scene screenshot ini sehingga bagian berikutnya tidak pernah jalan.
+	if not GameState.is_biome_unlocked(biome_id):
+		print("[screenshot_ui] explore %s dilewati (bioma terkunci)" % biome_id)
+		return
 	GameState.current_biome = biome_id
 	var ex := (load("res://scenes/explore.tscn") as PackedScene).instantiate()
 	add_child(ex)
@@ -268,10 +292,7 @@ func _shot_explore() -> void:
 	add_child(ex)
 	await _settle()
 	await _shot("explore")
-	ex._set_paused(true)
-	await _settle()
-	await _shot("explore_pause")
-	ex._set_paused(false)
+	await _shot_pause_and_confirm(ex, "explore")
 	ex._open_dialog(0)
 	await _settle()
 	await _shot("explore_dialog")
@@ -297,15 +318,44 @@ func _shot_runner() -> void:
 	await _settle()
 	await get_tree().create_timer(3.5).timeout
 	await _shot("runner_play")
-	mg._set_paused(true)
-	await _settle()
-	await _shot("runner_pause")
-	mg._set_paused(false)
+	await _shot_pause_and_confirm(mg, "runner")
 	mg._show_game_over()
 	await _settle()
 	await _shot("runner_game_over")
 	mg.queue_free()
 	await get_tree().process_frame
+
+
+## Mini-game api / sampah: layar main, menu jeda, dan konfirmasi keluar.
+func _shot_minigame(path: String, biome_id: String, shot_name: String) -> void:
+	GameState.current_biome = biome_id
+	var mg := (load(path) as PackedScene).instantiate()
+	add_child(mg)
+	await _settle()
+	await get_tree().create_timer(2.0).timeout
+	await _shot(shot_name)
+	await _shot_pause_and_confirm(mg, shot_name)
+	mg.queue_free()
+	await get_tree().process_frame
+
+
+## Menu jeda + konfirmasi "Menu Utama" dan "Keluar ke Peta" (popup sama).
+## Tombol Ya tidak ditekan, jadi scene tidak berpindah.
+func _shot_pause_and_confirm(scene: Node, prefix: String) -> void:
+	scene._set_paused(true)
+	await _settle()
+	await _shot("%s_pause" % prefix)
+	scene._confirm_leave(scene._leave_to_main_menu)
+	await _settle()
+	await _shot("%s_confirm_menu" % prefix)
+	scene._confirm_popup.queue_free()
+	await _settle()
+	scene._confirm_leave(scene._leave_to_map)
+	await _settle()
+	await _shot("%s_confirm_map" % prefix)
+	scene._confirm_popup.queue_free()
+	await _settle()
+	scene._set_paused(false)
 
 
 # --------------------------------------------------------------- bantuan --

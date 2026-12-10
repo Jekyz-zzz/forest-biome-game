@@ -55,6 +55,10 @@ var _hint_label: Label
 var _hint_hidden := false
 var _pause_menu: Control
 var _paused := false
+var _confirm_popup: Control
+## true setelah pemain memilih keluar: jeda tidak bisa dibuka/tutup lagi
+## selama fade pindah scene.
+var _leaving := false
 var _gate_armed := true
 var _question_bubbles: Array[Node2D] = []
 
@@ -777,6 +781,8 @@ func _close_popup(a: CanvasItem, b: CanvasItem) -> void:
 # ------------------------------------------------------------------- pause --
 
 func _set_paused(paused: bool) -> void:
+	if _leaving:
+		return
 	if paused and (
 		(_gate_popup != null and is_instance_valid(_gate_popup))
 		or (_briefing != null and is_instance_valid(_briefing))
@@ -815,8 +821,12 @@ func _build_pause_menu() -> Control:
 	v.add_child(restart)
 
 	var exit_btn := UI.button("Keluar ke Peta", 16)
-	exit_btn.pressed.connect(_confirm_exit)
+	exit_btn.pressed.connect(_confirm_leave.bind(_leave_to_map))
 	v.add_child(exit_btn)
+
+	var menu_btn := UI.button("Menu Utama", 16)
+	menu_btn.pressed.connect(_confirm_leave.bind(_leave_to_main_menu))
+	v.add_child(menu_btn)
 
 	root.visible = false
 	return root
@@ -826,31 +836,31 @@ func _on_restart() -> void:
 	get_tree().reload_current_scene()
 
 
-func _confirm_exit() -> void:
-	var dim := UI.dim(Color(0, 0, 0, 0.7))
-	_hud.add_child(dim)
-	var box := UI.panel_box(Vector2(360, 0))
-	UI.center_control(box)
-	_hud.add_child(box)
+## Konfirmasi keluar (Ya / Batal), sama untuk "Keluar ke Peta" dan "Menu Utama".
+func _confirm_leave(on_yes: Callable) -> void:
+	if _confirm_open():
+		return
+	_confirm_popup = ConfirmPopup.open(_hud, ConfirmPopup.LEAVE_MESSAGE, on_yes)
 
-	var v := UI.vbox(12)
-	box.add_child(v)
-	v.add_child(UI.label(
-		"Kalau keluar sekarang, progres game ini tidak tersimpan. Yakin?",
-		15, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 320
-	))
-	var yes := UI.button("Ya, keluar", 15)
-	yes.pressed.connect(_leave_to_map)
-	v.add_child(yes)
-	var no := UI.button("Tidak", 15)
-	no.pressed.connect(_close_popup.bind(dim, box))
-	v.add_child(no)
+
+func _confirm_open() -> bool:
+	return _confirm_popup != null and is_instance_valid(_confirm_popup)
 
 
 func _leave_to_map() -> void:
+	_leaving = true
 	GameState.change_scene("res://scenes/map.tscn")
+
+
+func _leave_to_main_menu() -> void:
+	_leaving = true
+	GameState.go_to_main_menu()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
+		# Esc/P saat konfirmasi terbuka = Batal, menu Jeda tetap tampil.
+		if _confirm_open() and not _leaving:
+			_confirm_popup.queue_free()
+			return
 		_set_paused(not _paused)
