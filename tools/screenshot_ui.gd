@@ -47,6 +47,9 @@ func _ready() -> void:
 	if _want("fire"): await _shot_minigame("res://scenes/minigame_fire.tscn", "sabana", "fire")
 	if _want("trash"): await _shot_minigame("res://scenes/minigame_trash.tscn", "mangrove", "trash")
 
+	# Tunggu sfx terakhir (mis. ui_modal popup konfirmasi) selesai berbunyi,
+	# supaya tidak muncul peringatan "resources still in use" saat keluar.
+	await get_tree().create_timer(1.0).timeout
 	print("[screenshot_ui] selesai")
 	get_tree().quit()
 
@@ -239,10 +242,19 @@ func _shot_shop() -> void:
 	await get_tree().process_frame
 
 
+## Layar hasil mini-game (komponen ResultBoard): menang 1-3 bintang,
+## menang dengan bonus kartu, dan gagal (banner kalah, tetap bisa ke kuis).
 func _shot_results() -> void:
 	for stars in [1, 2, 3]:
 		GameState.last_run = {"stars": stars, "coins": 12, "biome": "hujan", "won": true}
 		await _shot_simple("res://scenes/results.tscn", "results_%d" % stars, 1.5)
+	GameState.last_run = {
+		"stars": 2, "coins": 24, "biome": "sabana", "won": true,
+		"bonus_note": "Bonus x2 dari kartu aktif!",
+	}
+	await _shot_simple("res://scenes/results.tscn", "results_bonus", 1.5)
+	GameState.last_run = {"stars": 0, "coins": 0, "biome": "hujan", "won": false}
+	await _shot_simple("res://scenes/results.tscn", "results_kalah", 1.5)
 
 
 func _shot_intro_slides() -> void:
@@ -322,9 +334,7 @@ func _shot_runner() -> void:
 	await get_tree().create_timer(3.5).timeout
 	await _shot("runner_play")
 	await _shot_pause_and_confirm(mg, "runner")
-	mg._show_game_over()
-	await _settle()
-	await _shot("runner_game_over")
+	# Gagal mini-game kini membuka layar hasil (lihat _shot_results: results_kalah).
 	mg.queue_free()
 	await get_tree().process_frame
 

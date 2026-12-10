@@ -478,7 +478,9 @@ func mark_quiz_done(biome_id: String, score_percent: float, passed := true) -> v
 		p["quiz_done"] = true
 	p["quiz_best"] = maxf(float(p["quiz_best"]), score_percent)
 	save_game()
-	if passed and not all_biomes_completed():
+	# Toast hanya kalau biome benar-benar pulih (mini-game menang + kuis lulus);
+	# pemain yang gagal mini-game tetap boleh ikut kuis.
+	if passed and is_biome_completed(biome_id) and not all_biomes_completed():
 		pending_map_toast = "Satu hutan telah pulih. Hutan lain menunggu uluran tanganmu."
 
 

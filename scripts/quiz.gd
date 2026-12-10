@@ -266,42 +266,13 @@ func _paint(b: Button, bg: Color, border: Color) -> void:
 
 # ------------------------------------------------------------------- skor --
 
-## Aset layar hasil (assets/ui/results/). Cara ganti: PANDUAN_ASET.md.
-const RESULT_DIR := "res://assets/ui/results/"
-const RESULT_FONT_PATH := "res://assets/fonts/Kavoon-Regular.ttf"
 ## Ambang persen benar untuk 1/2/3 bintang. Dengan 5 soal:
 ## 0-1 benar = 0, 2 benar = 1, 3 benar = 2, 4-5 benar = 3 bintang.
 ## Banner dan pesan motivasi mengikuti jumlah bintang (0 bintang = DEFEAT).
 const STAR_THRESHOLDS: Array[float] = [40.0, 60.0, 80.0]
 
-## Tata letak layar skor dalam koordinat desain 640x360.
-## Banner di atas, menumpang di tepi atas papan.
-const BANNER_W := 230.0
-const BANNER_Y := 4.0
-## Papan kayu: tinggi tetap, lebar mengikuti rasio gambar.
-const BOARD_H := 206.0
-const BOARD_Y := 56.0
-## Area kertas putih di dalam result_board.png (pecahan lebar/tinggi gambar).
-## Bintang dan baris skor ditaruh di tengah area ini.
-const PAPER_RECT := Rect2(0.10, 0.345, 0.73, 0.455)
-const STARS_H := 50.0
-const SCORE_FONT_SIZE := 15
-const SCORE_LABEL_COLOR := Color("8a5a2b")
-const SCORE_VALUE_COLOR := Color("4a2a12")
-## Pesan motivasi di bawah papan.
-const MESSAGE_Y := 264.0
-## Tombol bulat hijau di baris paling bawah; tombol rumah sedikit lebih besar
-## (gambar aslinya juga lebih besar: 240 vs 200 px).
-const BUTTON_SIZE := 40.0
-const HOME_BUTTON_SIZE := 48.0
-const BUTTON_GAP := 16.0
-const BUTTON_CENTER_Y := 314.0
-## Layar kalah punya baris syarat lulus di bawah pesan motivasi,
-## jadi tombolnya digeser sedikit ke bawah.
-const HINT_Y := 281.0
-const LOSE_BUTTON_CENTER_Y := 326.0
 
-
+## Layar skor memakai komponen bersama ResultBoard (scripts/result_board.gd).
 func _show_score() -> void:
 	_clear_content()
 
@@ -317,87 +288,30 @@ func _show_score() -> void:
 		_scored = true
 		GameState.mark_quiz_done(biome_id, pct, passed)
 
-	_score_layer = Control.new()
-	_score_layer.name = "ScoreLayer"
-	UI.full_rect(_score_layer)
-	# Gambar hasil beresolusi tinggi diperkecil: pakai filter halus.
-	_score_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	add_child(_score_layer)
-
-	# Latar hutan buram, menutupi layar tanpa gepeng, sedikit digelapkan.
-	var bg := _result_texture("result_bg.png")
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	UI.full_rect(bg)
-	_score_layer.add_child(bg)
-	_score_layer.add_child(UI.dim(Color(0, 0, 0, 0.3)))
-
-	# Panggung 640x360 di tengah layar; semua posisi di bawah relatif ke sini.
-	var stage := Control.new()
-	stage.size = Vector2(640, 360)
-	UI.center_control(stage)
-	stage.offset_left = -320
-	stage.offset_right = 320
-	stage.offset_top = -180
-	stage.offset_bottom = 180
-	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_score_layer.add_child(stage)
-
-	var board := _build_result_board(stars, [
-		["SKOR", "%d%%" % int(round(pct))],
-		["TERBAIK", "%d%%" % int(round(best))],
-	])
-	stage.add_child(board)
-
-	# Banner digambar setelah papan supaya menumpang di atasnya.
-	var banner_file := "result_banner_menang.png" if passed else "result_banner_kalah.png"
-	var banner := _result_texture(banner_file)
-	var banner_h := BANNER_W * banner.texture.get_height() / banner.texture.get_width()
-	banner.position = Vector2((640.0 - BANNER_W) / 2.0, BANNER_Y)
-	banner.size = Vector2(BANNER_W, banner_h)
-	stage.add_child(banner)
-
-	# Pesan motivasi: font biasa, terang dengan garis tepi gelap agar terbaca.
-	var msg := UI.label(_tier_message(stars), 13, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
-	msg.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.06, 0.95))
-	msg.add_theme_constant_override("outline_size", 5)
-	msg.position = Vector2(20, MESSAGE_Y)
-	msg.size = Vector2(600, 20)
-	stage.add_child(msg)
-
+	var messages := [_tier_message(stars)]
 	# Layar kalah: syarat lulus, dihitung dari ambang 1 bintang dan jumlah soal.
 	if not passed:
 		var need := ceili(STAR_THRESHOLDS[0] / 100.0 * float(total) - 0.001)
-		var hint := UI.label(
-			"Jawab minimal %d soal dengan benar untuk menyelamatkan hutan ini." % need,
-			12, Color("ffe9a8"), HORIZONTAL_ALIGNMENT_CENTER
-		)
-		hint.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.06, 0.95))
-		hint.add_theme_constant_override("outline_size", 5)
-		hint.position = Vector2(20, HINT_Y)
-		hint.size = Vector2(600, 18)
-		stage.add_child(hint)
+		messages.append("Jawab minimal %d soal dengan benar untuk menyelamatkan hutan ini." % need)
 
 	# Tombol: ulangi | rumah (peta) | lanjut. Setelah kuis, langkah berikutnya
 	# dalam alur game adalah peta, jadi "lanjut" juga ke peta. Saat kalah,
 	# tombol lanjut disembunyikan: tersisa ulangi dan rumah.
-	var specs := [
-		["btn_retry.png", "Ulangi Kuis", BUTTON_SIZE, _start_quiz],
-		["btn_home.png", "Kembali ke Peta", HOME_BUTTON_SIZE, _leave],
+	var buttons := [
+		ResultBoard.retry_button(_start_quiz, "Ulangi Kuis"),
+		ResultBoard.home_button(_leave),
 	]
 	if passed:
-		specs.append(["btn_next.png", "Lanjut", BUTTON_SIZE, _leave])
-	var center_y := BUTTON_CENTER_Y if passed else LOSE_BUTTON_CENTER_Y
-	var row_w := BUTTON_GAP * float(specs.size() - 1)
-	for s in specs:
-		row_w += float(s[2])
-	var x := (640.0 - row_w) / 2.0
-	for s in specs:
-		var side := float(s[2])
-		var b := _result_button(String(s[0]), String(s[1]), side)
-		b.position = Vector2(x, center_y - side / 2.0)
-		b.pressed.connect(s[3])
-		stage.add_child(b)
-		x += side + BUTTON_GAP
+		buttons.append(ResultBoard.next_button(_leave))
+
+	var rb := ResultBoard.new()
+	rb.name = "ScoreLayer"
+	rb.setup(passed, stars, [
+		["SKOR", "%d%%" % int(round(pct))],
+		["TERBAIK", "%d%%" % int(round(best))],
+	], messages, buttons)
+	_score_layer = rb
+	add_child(rb)
 
 
 ## Jumlah bintang (0-3) menurut STAR_THRESHOLDS. Hanya untuk tampilan:
@@ -409,89 +323,6 @@ func _star_count(correct: int, total: int) -> int:
 		if pct + 0.001 >= threshold:
 			stars += 1
 	return stars
-
-
-## Papan kayu berisi gambar bintang (stars_0..3) dan baris [label, nilai]
-## dengan font Kavoon. Dibuat terpisah supaya nanti bisa dipindah menjadi
-## komponen bersama dengan layar hasil mini-game (results.gd).
-func _build_result_board(stars: int, rows: Array) -> Control:
-	var board := _result_texture("result_board.png")
-	var tex := board.texture
-	var board_size := Vector2(BOARD_H * tex.get_width() / tex.get_height(), BOARD_H)
-	board.position = Vector2((640.0 - board_size.x) / 2.0, BOARD_Y)
-	board.size = board_size
-
-	var paper := VBoxContainer.new()
-	paper.alignment = BoxContainer.ALIGNMENT_CENTER
-	paper.add_theme_constant_override("separation", 0)
-	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	paper.position = PAPER_RECT.position * board_size
-	paper.size = PAPER_RECT.size * board_size
-	board.add_child(paper)
-
-	# Wadah ukuran tetap; gambar bintang di dalamnya dianimasikan (scale),
-	# karena container me-reset scale anak langsungnya.
-	var star_tex := load(RESULT_DIR + "stars_%d.png" % clampi(stars, 0, 3)) as Texture2D
-	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(STARS_H * star_tex.get_width() / star_tex.get_height(), STARS_H)
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	paper.add_child(holder)
-	var star_img := TextureRect.new()
-	star_img.texture = star_tex
-	star_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	star_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	star_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	star_img.size = holder.custom_minimum_size
-	star_img.pivot_offset = star_img.size / 2.0
-	star_img.scale = Vector2.ZERO
-	holder.add_child(star_img)
-	var tw := create_tween()
-	tw.tween_interval(0.2)
-	tw.set_trans(Tween.TRANS_BACK)
-	tw.tween_property(star_img, "scale", Vector2.ONE, 0.4)
-
-	var font: Font = null
-	if ResourceLoader.exists(RESULT_FONT_PATH):
-		font = load(RESULT_FONT_PATH) as Font
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 0)
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	paper.add_child(grid)
-	for row in rows:
-		var key := UI.label(String(row[0]), SCORE_FONT_SIZE, SCORE_LABEL_COLOR)
-		var value := UI.label(String(row[1]), SCORE_FONT_SIZE, SCORE_VALUE_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
-		for l in [key, value]:
-			if font != null:
-				l.add_theme_font_override("font", font)
-			grid.add_child(l)
-	return board
-
-
-func _result_texture(file: String) -> TextureRect:
-	var r := TextureRect.new()
-	r.texture = load(RESULT_DIR + file) as Texture2D
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
-
-
-## Tombol gambar persegi dengan efek hover membesar (sama seperti tombol lain)
-## dan sedikit gelap saat ditekan. Suara klik dipasang otomatis oleh AudioManager.
-func _result_button(file: String, tip: String, side: float) -> TextureButton:
-	var b := TextureButton.new()
-	b.texture_normal = load(RESULT_DIR + file) as Texture2D
-	b.ignore_texture_size = true
-	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	b.size = Vector2(side, side)
-	b.tooltip_text = tip
-	b.button_down.connect(func() -> void: b.modulate = Color(0.85, 0.85, 0.85))
-	b.button_up.connect(func() -> void: b.modulate = Color.WHITE)
-	UI.add_hover_motion(b)
-	return b
 
 
 ## Pesan motivasi mengikuti bintang: 3 / 1-2 / 0.
