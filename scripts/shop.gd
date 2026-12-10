@@ -28,9 +28,15 @@ const ITEMS := [
 ]
 
 var _coin_label: Label
+## Posisi istirahat label koin. Dicatat setelah layout (saat dibuat dan setiap
+## kali teks koin berubah, karena label melebar ke kiri), BUKAN di awal tiap
+## goyangan: kalau diambil saat label masih bergoyang, geseran menumpuk.
+var _coin_rest := Vector2.ZERO
+var _coin_shake_tween: Tween
 var _items_box: VBoxContainer
 var _cards_box: VBoxContainer
 var _equipped_label: Label
+var _toast: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
 
@@ -75,10 +81,20 @@ func _build_topbar() -> void:
 	_coin_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_coin_label.offset_right = -10
 	_coin_label.offset_top = 14
+	_remember_coin_rest()
+	# Catat sekali lagi setelah layout pertama selesai (ukuran font dari theme).
+	_remember_coin_rest.call_deferred()
 
 
 func _on_coins_changed(total: int) -> void:
+	_stop_coin_shake()
 	_coin_label.text = "Koin: %d" % total
+	# Lebar label baru diterapkan setelah layout: catat posisi sesudahnya.
+	_remember_coin_rest.call_deferred()
+
+
+func _remember_coin_rest() -> void:
+	_coin_rest = _coin_label.position
 
 
 func _on_back() -> void:
@@ -377,33 +393,69 @@ func _close_popup(a: CanvasItem, b: CanvasItem) -> void:
 
 # ----------------------------------------------------------------- toast --
 
+## Titik tengah vertikal pesan: ruang kosong antara judul (bawah ±y=32) dan
+## panel (atas y=88).
+const TOAST_CENTER_Y := 62.0
+const TOAST_BG := Color(0.05, 0.1, 0.06, 0.96)
+const TOAST_BORDER := Color("f2ead8")
+const TOAST_HOLD := 2.0
+
+
+## Pesan singkat di tengah atas (ruang kosong antara judul dan panel), pil
+## gelap pekat + teks krem supaya jelas terbaca dan tidak menimpa bingkai panel.
 func _build_toast() -> void:
-	_toast_label = UI.label("", 14, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 600)
-	_toast_label.position = Vector2(20, 326)
-	_toast_label.size = Vector2(600, 24)
-	_toast_label.modulate.a = 0.0
-	add_child(_toast_label)
+	_toast = PanelContainer.new()
+	var sb := UI.flat(TOAST_BG, 12)
+	sb.border_color = TOAST_BORDER
+	sb.set_border_width_all(2)
+	sb.content_margin_left = 14.0
+	sb.content_margin_right = 14.0
+	sb.content_margin_top = 3.0
+	sb.content_margin_bottom = 3.0
+	_toast.add_theme_stylebox_override("panel", sb)
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.modulate.a = 0.0
+	add_child(_toast)
+	_toast_label = UI.label("", 14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+	_toast.add_child(_toast_label)
 
 
+## Satu pesan saja: pesan baru mengganti teksnya. Kalau pesan sudah tampil
+## (mis. tombol Beli di-spam), pesan tetap penuh dan hanya waktu tampilnya
+## yang diperpanjang, jadi tidak berkedip dan tidak menumpuk.
 func _show_toast(msg: String) -> void:
 	_toast_label.text = msg
-	_toast_label.modulate.a = 0.0
+	_toast.reset_size()
+	_toast.position = Vector2(
+		roundf((640.0 - _toast.size.x) / 2.0), roundf(TOAST_CENTER_Y - _toast.size.y / 2.0)
+	)
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
 	_toast_tween = create_tween()
-	_toast_tween.tween_property(_toast_label, "modulate:a", 1.0, 0.2)
-	_toast_tween.tween_interval(2.0)
-	_toast_tween.tween_property(_toast_label, "modulate:a", 0.0, 0.4)
+	var fade_in := 0.2 * (1.0 - _toast.modulate.a)
+	if fade_in > 0.0:
+		_toast_tween.tween_property(_toast, "modulate:a", 1.0, fade_in)
+	_toast_tween.tween_interval(TOAST_HOLD)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.4)
 
 
+## Goyang label koin (koin tidak cukup). Tween sebelumnya dihentikan dulu dan
+## goyangan selalu relatif terhadap _coin_rest, lalu label dikembalikan tepat
+## ke _coin_rest.
 func _shake_coins() -> void:
-	var base := _coin_label.position
+	_stop_coin_shake()
 	_coin_label.add_theme_color_override("font_color", Color("e8a9a9"))
-	var tw := create_tween()
+	_coin_shake_tween = create_tween()
 	for i in range(3):
-		tw.tween_property(_coin_label, "position", base + Vector2(6, 0), 0.05)
-		tw.tween_property(_coin_label, "position", base - Vector2(6, 0), 0.05)
-	tw.tween_property(_coin_label, "position", base, 0.05)
-	tw.tween_callback(
-		func() -> void: _coin_label.add_theme_color_override("font_color", UI.GOLD)
-	)
+		_coin_shake_tween.tween_property(_coin_label, "position", _coin_rest + Vector2(6, 0), 0.05)
+		_coin_shake_tween.tween_property(_coin_label, "position", _coin_rest - Vector2(6, 0), 0.05)
+	_coin_shake_tween.tween_callback(_stop_coin_shake)
+
+
+## Hentikan goyangan (bila ada) dan kembalikan label tepat ke posisi istirahat.
+func _stop_coin_shake() -> void:
+	if _coin_shake_tween != null and _coin_shake_tween.is_valid():
+		_coin_shake_tween.kill()
+	_coin_shake_tween = null
+	_coin_label.position = _coin_rest
+	_coin_label.add_theme_color_override("font_color", UI.GOLD)

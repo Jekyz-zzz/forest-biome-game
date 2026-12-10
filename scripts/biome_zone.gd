@@ -52,6 +52,8 @@ var completed := false
 
 var _hovered := false
 var _anim_tween: Tween
+## Denyut ikon gembok saat zona terkunci diklik (dihentikan sebelum denyut baru).
+var _lock_pulse_tween: Tween
 var _base_modulate := Color.WHITE
 var _tilt := 0.018
 
@@ -218,9 +220,13 @@ func _play_locked_shake() -> void:
 	var lock_icon := get_node_or_null("LockOverlay/VBox/LockIcon") as Control
 	if lock_icon != null:
 		lock_icon.pivot_offset = lock_icon.size / 2.0
-		var pulse := create_tween()
-		pulse.tween_property(lock_icon, "scale", Vector2(1.16, 1.16), 0.08)
-		pulse.tween_property(lock_icon, "scale", Vector2.ONE, 0.18)
+		# Denyut sebelumnya dihentikan dulu (klik beruntun), mulai dari skala asli.
+		if _lock_pulse_tween != null and _lock_pulse_tween.is_valid():
+			_lock_pulse_tween.kill()
+		lock_icon.scale = Vector2.ONE
+		_lock_pulse_tween = create_tween()
+		_lock_pulse_tween.tween_property(lock_icon, "scale", Vector2(1.16, 1.16), 0.08)
+		_lock_pulse_tween.tween_property(lock_icon, "scale", Vector2.ONE, 0.18)
 
 
 func _run_anim(
