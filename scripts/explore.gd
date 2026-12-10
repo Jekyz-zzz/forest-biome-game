@@ -738,6 +738,7 @@ func _open_card_picker() -> void:
 	v.add_child(buttons)
 	if not GameState.owned_cards.is_empty() and GameState.equipped_card != "":
 		var unequip := UI.button("Lepas kartu", 13, Vector2(140, 30))
+		unequip.set_meta(&"sfx", &"")  # bunyi card_unequip di _on_unequip
 		unequip.pressed.connect(_on_unequip.bind(dim, box))
 		buttons.add_child(unequip)
 
@@ -763,6 +764,7 @@ func _make_card_row(card_id: String, picker_dim: CanvasItem, picker_box: CanvasI
 	var equipped := GameState.equipped_card == card_id
 	var btn := UI.button("Terpasang" if equipped else "Pasang", 12, Vector2(90, 28))
 	btn.disabled = equipped
+	btn.set_meta(&"sfx", &"")  # bunyi diputar di _on_card_equip
 	btn.pressed.connect(_on_card_equip.bind(card_id, picker_dim, picker_box))
 	row.add_child(btn)
 	return row
@@ -770,15 +772,18 @@ func _make_card_row(card_id: String, picker_dim: CanvasItem, picker_box: CanvasI
 
 func _on_card_equip(card_id: String, picker_dim: CanvasItem, picker_box: CanvasItem) -> void:
 	if GameState.equipped_card != "" and GameState.equipped_card != card_id:
+		AudioManager.play_sfx(&"ui_click")  # baru membuka konfirmasi ganti
 		_confirm_replace_card(card_id, picker_dim, picker_box)
 		return
 	GameState.equip_card(card_id)
+	AudioManager.play_sfx(&"card_equip")
 	_refresh_slot()
 	_close_popup(picker_dim, picker_box)
 
 
 func _on_unequip(picker_dim: CanvasItem, picker_box: CanvasItem) -> void:
 	GameState.equip_card("")
+	AudioManager.play_sfx(&"card_unequip")
 	_refresh_slot()
 	_close_popup(picker_dim, picker_box)
 
@@ -797,6 +802,7 @@ func _confirm_replace_card(card_id: String, picker_dim: CanvasItem, picker_box: 
 		15, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 330
 	))
 	var yes := UI.button("Ganti", 14)
+	yes.set_meta(&"sfx", &"")  # bunyi card_equip di _do_replace_card
 	yes.pressed.connect(_do_replace_card.bind(card_id, dim, box, picker_dim, picker_box))
 	v.add_child(yes)
 	var no := UI.button("Batal", 14)
@@ -812,6 +818,7 @@ func _do_replace_card(
 	picker_box: CanvasItem
 ) -> void:
 	GameState.equip_card(card_id)
+	AudioManager.play_sfx(&"card_equip")
 	_refresh_slot()
 	_close_popup(dim, box)
 	_close_popup(picker_dim, picker_box)

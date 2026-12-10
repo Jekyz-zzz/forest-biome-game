@@ -221,6 +221,7 @@ func _show_game_over() -> void:
 	# Sementara: 3 detik pertama sfx/jingle_kalah (fade out lewat kode).
 	# Kalau Opak mengirim efek gagal pendek, cukup timpa file-nya.
 	AudioManager.stop_music(0.3)
+	AudioManager.stop_all_loops()
 	AudioManager.play_jingle(&"jingle_kalah", 3.0)
 
 	var dim := UI.dim(Color(0, 0, 0, 0.75))

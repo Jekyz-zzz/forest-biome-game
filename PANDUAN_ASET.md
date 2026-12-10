@@ -260,17 +260,25 @@ pendek `.wav`. Nama file huruf kecil + garis bawah.
 | | `<biome>_gerbang`, `<biome>_briefing` | popup gerbang, layar briefing |
 | `assets/audio/sfx/` | `ui_click` | semua tombol (otomatis) |
 | | `ui_popup`, `ui_modal`, `ui_toggle` | menu Jeda; konfirmasi + Setting; toggle suara |
-| | `jump`, `pickup` | lompat; koin mini-game dan tombol Beli |
+| | `jump`, `pickup` | lompat; koin mini-game |
+| | `card_equip`, `card_unequip` | pasang / lepas kartu (toko, popup kartu di briefing explore). Cadangan: `pickup` / `swoosh` |
+| | `buy`, `buy_fail` | beli berhasil / gagal (koin kurang, batas penuh). Cadangan: `pickup` / `quiz_wrong` |
+| | `fire_loop`, `fire_extinguish` | mini-game api: loop selama ada api (volume ikut jumlah api), api dipadamkan. Diam sampai file ada |
 | | `quiz_correct`, `quiz_wrong`, `star`, `card_get` | kuis, bintang hasil, dapat kartu |
 | | `activation` | peta: tahap naik / zona baru "Terselamatkan" |
 | | `jingle_kalah` | kalah mini-game, diputar maks. 3 dtk + fade out |
-| | `transition`, `swoosh`, `appear_1`, `appear_2`, `notification` | cadangan, belum dipakai |
+| | `transition`, `appear_1`, `appear_2`, `notification` | belum dipakai (`swoosh` dipakai sebagai cadangan `card_unequip`) |
 
+- `bgm_sabana` mulai dan loop dari 29,3 dtk (`MUSIC_LOOP_START`, lewat `loop_offset`)
+  karena awal lagunya penuh suara hewan; file-nya sudah dipotong berakhir di 260,35 dtk.
+  Kalau file musik diganti, perbarui angka di `MUSIC_LOOP_START`.
 - Musik per scene diatur di `SCENE_MUSIC` (audio_manager.gd). Menu utama, intro,
   peta, dan toko belum punya musik (menunggu `bgm_menu`, `bgm_map`).
 - Bus: **Music**, **SFX**, **Voice** (`default_bus_layout.tres`, volume bisa
   diatur di tab Audio editor). Toggle Musik membisukan Music; toggle Efek Suara
   membisukan SFX dan Voice. Tersimpan di save.
+- SFX yang filenya belum ada bisa diberi cadangan di `SFX_FALLBACKS` (audio_manager.gd);
+  `""` = diam tanpa warning. File asli otomatis dipakai begitu ditaruh di `assets/audio/sfx/`.
 - Bunyi klik tombol tertentu: `tombol.set_meta(&"sfx", &"pickup")`; `&""` = tanpa bunyi.
 - File yang tidak ditemukan muncul sebagai warning `[AudioManager] file audio tidak ditemukan`.
 - File mentah dari tim ada di `_audio_import/` (tidak di-commit, diabaikan Godot).
