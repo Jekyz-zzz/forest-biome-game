@@ -5,6 +5,9 @@ extends MinigameBase
 ## Semua placeholder ada sebagai node ColorRect di scenes/minigame_runner.tscn:
 ## - Placeholders/Sky, Ground, Moss, BgTrees
 ## - Placeholders/Parallax: latar Hutan Hujan 3 lapis yang bergulir otomatis
+## - Tanah: ground_hujan_mid.png (sama dengan explore) dibuat lewat kode dan
+##   bergulir secepat rintangan (lihat GROUND_TILE). Placeholders/Ground dan
+##   Moss jadi cadangan bila gambar tanah tidak ada.
 ## - Placeholders/TigerPrototype, RockPrototype, LogPrototype
 ## Geser / ubah ukurannya langsung di editor. Isi properti "Art" pada node
 ## Placeholder untuk mengganti blok warna dengan gambar.
@@ -17,6 +20,16 @@ extends MinigameBase
 ## bot menang tanpa tabrakan walau badan Binar 1.5x. Kalau jarak rintangan diubah,
 ## angka ini boleh disesuaikan; cek dengan tools/screenshot_binar.tscn --only=runner.
 const RUNNER_JUMP_VELOCITY := -430.0
+
+## Tanah runner = tanah tengah Hutan Hujan di explore, diulang tanpa sambungan
+## (kolom pertama dan terakhir gambar hampir identik). Skala dan posisi sama
+## dengan node GroundArt/Hujan di explore.tscn (skala 0.110279, node y 315.178
+## dengan tanah y 324), jadi puncak rumput y 317..324 = tempat kaki Binar dan
+## dasar rintangan (ground_top).
+const GROUND_TILE_PATH := "res://assets/sprites/tiles/ground_hujan_mid.png"
+const GROUND_TILE_SCALE := 0.110279
+## Posisi y node tanah relatif ke ground_top (315.178 - 324).
+const GROUND_TILE_OFFSET_Y := -8.822
 
 @export_group("Aset")
 @export var player_scene: PackedScene
@@ -49,6 +62,13 @@ var _parallax: Node2D
 var _parallax_scroll := 0.0
 ## Lapisan parallax -> panjang satu putaran (A + B cermin).
 var _parallax_periods := {}
+## Tanah bergulir: Node2D yang digeser (bukan Control, supaya posisi pecahan
+## piksel tidak dibulatkan dan tanah tidak tersendat dibanding rintangan).
+var _ground_scroll_node: Node2D
+## Panjang satu ulangan gambar tanah (px desain).
+var _ground_period := 0.0
+## Jarak gulir total tanah (px), bertambah _speed * delta seperti rintangan.
+var _ground_scroll := 0.0
 var _spawn_timer := 1.4
 var _elapsed := 0.0
 var _hits := 0
@@ -90,6 +110,7 @@ func _build_world() -> void:
 	var moss := get_node_or_null("Placeholders/Moss") as CanvasItem
 	if moss != null and ground_art != null:
 		moss.visible = ground_art.art == null
+	_setup_scrolling_ground(ground_art, moss)
 
 	# Pemain (dikendalikan skrip, bukan input bebas).
 	var scene: PackedScene = player_scene
@@ -167,6 +188,56 @@ func _update_parallax() -> void:
 		(layer as Node2D).position.x = -fmod(_parallax_scroll * factor, period)
 
 
+## Tanah bergulir dari GROUND_TILE_PATH: satu TextureRect berulang (tanpa
+## sambungan antarpotongan) di dalam Node2D yang digeser. Lebarnya layar + satu
+## ulangan, jadi geseran dibungkus dengan fmod tanpa celah.
+func _setup_scrolling_ground(ground_art: CanvasItem, moss: CanvasItem) -> void:
+	if not ResourceLoader.exists(GROUND_TILE_PATH):
+		return
+	var tex := load(GROUND_TILE_PATH) as Texture2D
+	if tex == null:
+		return
+	var placeholders := get_node_or_null("Placeholders")
+	if placeholders == null:
+		return
+	_ground_period = tex.get_width() * GROUND_TILE_SCALE
+	var screen_w := 640.0
+	var vp := get_viewport()
+	if vp != null:
+		screen_w = maxf(screen_w, vp.get_visible_rect().size.x)
+	var repeats := int(ceil(screen_w / _ground_period)) + 1
+
+	_ground_scroll_node = Node2D.new()
+	_ground_scroll_node.name = "GroundScroll"
+	_ground_scroll_node.position = Vector2(0.0, ground_top + GROUND_TILE_OFFSET_Y)
+	_ground_scroll_node.scale = Vector2.ONE * GROUND_TILE_SCALE
+	# Sama dengan explore: Linear + mipmap (gambar 814 px diperkecil ke ±90 px).
+	_ground_scroll_node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var rect := TextureRect.new()
+	rect.name = "Tile"
+	rect.texture = tex
+	rect.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_TILE
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.size = Vector2(tex.get_width() * repeats, tex.get_height())
+	_ground_scroll_node.add_child(rect)
+	placeholders.add_child(_ground_scroll_node)
+	# Di tempat tanah lama: di depan latar, di belakang harimau/rintangan/Binar.
+	if ground_art != null:
+		placeholders.move_child(_ground_scroll_node, (ground_art as Node).get_index() + 1)
+		ground_art.visible = false
+	if moss != null:
+		moss.visible = false
+	_update_ground()
+
+
+func _update_ground() -> void:
+	if _ground_scroll_node == null or _ground_period <= 0.0:
+		return
+	_ground_scroll_node.position.x = -fmod(_ground_scroll, _ground_period)
+
+
 func _marker_position(node_name: String, fallback: Vector2) -> Vector2:
 	var marker := get_node_or_null(node_name) as Node2D
 	return marker.position if marker != null else fallback
@@ -182,6 +253,10 @@ func _game_tick(delta: float) -> void:
 	if _parallax != null:
 		_parallax_scroll += _speed * delta
 		_update_parallax()
+	# Tanah bergulir secepat rintangan (lihat "Gerakkan rintangan" di bawah),
+	# jadi batu/kayu diam relatif ke tanah.
+	_ground_scroll += _speed * delta
+	_update_ground()
 	if _bg_root != null and _bg_root.visible:
 		for d in _bg_trees:
 			d.position.x -= _speed * 0.35 * delta
