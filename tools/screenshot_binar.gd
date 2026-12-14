@@ -2,7 +2,7 @@ extends Node
 ## Tes ukuran Binar (BinarPlayer.VISUAL_SCALE).
 ##
 ## Jalankan dari folder proyek (JANGAN pakai --headless, butuh render):
-##   <godot.exe> --path . res://tools/screenshot_binar.tscn -- --tag=binar [--only=filter,explore,runner]
+##   <godot.exe> --path . res://tools/screenshot_binar.tscn -- --tag=binar [--only=filter,explore,runner,gapura,tepi]
 ##
 ## Bagian:
 ##   filter  : potongan zoom Binar dengan filter Nearest / Linear / Linear+mipmap.
@@ -15,6 +15,18 @@ extends Node
 ##             kapan harimau menangkap bila Binar tidak pernah melompat, dengan
 ##             badan baru vs badan lama (1.0). Runner sendiri tidak diubah;
 ##             _finish() diganti probe supaya save tidak tersentuh.
+##   gapura  : Hutan Hujan dan Sabana, jalan dari awal ke gapura akhir level.
+##             Dicek (ukuran dari alpha gambar): dasar gapura = tanah, atas
+##             lubang cukup di atas kepala Binar, lubang lebih lebar dari badan,
+##             Binar digambar di depan gapura dan cahaya, cahaya berdenyut,
+##             warna per biome, gerbang terpicu (popup akhir level), "Siap, ayo!"
+##             membuka briefing. Dilaporkan: tumpang-tindih gapura dengan HUD.
+##             Gambar: depan, lompat_depan, akhir, lewat, lompat_lewat, briefing,
+##             dan hujan_lewat_skala020 (pembanding skala GATE_COMPARE_SCALE).
+##   tepi    : Hutan Hujan dan Sabana: batas kamera = CAMERA_EDGE_INSET, Binar
+##             mulai di PlayerStart, menempel tembok kiri tanpa terpotong, lalu
+##             jalan ke ujung kanan. Di tiap gambar, 3 kolom terluar kiri/kanan
+##             di pita tanah tidak boleh hitam (sisi hitam gambar tanah Hujan).
 ## Hasil: screenshots/debug/binar_<tag>_<nama>.png dan "binar: masalah: N".
 ## Catatan: explore bisa menyimpan bubble_tutorial_seen; cadangkan save dulu.
 
@@ -50,6 +62,12 @@ func _ready() -> void:
 		for b in ["hujan", "sabana"]:
 			await _check_explore(b)
 	if _want("runner") or _only.has("runner_lompatlama"): await _check_runner()
+	if _want("gapura"):
+		for b in ["hujan", "sabana"]:
+			await _check_gapura(b)
+	if _want("tepi"):
+		for b in ["hujan", "sabana"]:
+			await _check_tepi(b)
 
 	GameState.equipped_card = old_card
 	GameState.current_biome = old_biome
@@ -337,3 +355,353 @@ func _check_runner() -> void:
 	var still_new := await _run_runner("diam", false, true)
 	var still_old := await _run_runner("diam", true, false)
 	print("[binar] runner pembanding: bot lama %s | tanpa lompat baru %s vs lama %s" % [bot_old, still_new, still_old])
+
+
+# ------------------------------------------------------------------ gapura --
+
+## Skala gapura untuk gambar pembanding (hanya di tes; scene tidak diubah).
+const GATE_COMPARE_SCALE := 0.20
+## Jarak minimal (px) atas lubang gapura di atas kepala Binar saat berdiri.
+const GATE_HEAD_CLEARANCE := 20.0
+## Posisi x Binar "tepat di depan gapura" (sebelum area pemicu).
+const GATE_FRONT_X := 2975.0
+
+
+## Ukuran gapura dari alpha gambarnya, dalam piksel sumber. Titik node Gate
+## = piksel sumber -offset (tengah lubang, dasar batu).
+func _gate_geometry(art: Sprite2D) -> Dictionary:
+	var img := art.texture.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var origin := -art.offset
+	var cx := int(origin.x)
+	var y := int(origin.y) - 100
+	while y > 0 and img.get_pixel(cx, y).a < 0.5:
+		y -= 1
+	var hole_top := y + 1
+	var base := img.get_height() - 1
+	while base > 0:
+		var n := 0
+		for x in range(0, img.get_width(), 2):
+			if img.get_pixel(x, base).a >= 0.5:
+				n += 2
+		if n >= 200:
+			break
+		base -= 1
+	return {"img": img, "hole_top": hole_top, "base": base, "used": img.get_used_rect()}
+
+
+## Titik piksel sumber gambar gapura -> koordinat dunia.
+func _gate_to_world(art: Sprite2D, px: Vector2) -> Vector2:
+	return art.get_global_transform() * (art.offset + px)
+
+
+## Lebar lubang (px dunia) pada ketinggian dunia world_y, dari kolom tengah.
+func _gate_hole_width(art: Sprite2D, geo: Dictionary, world_y: float) -> float:
+	var img: Image = geo["img"]
+	var local := art.get_global_transform().affine_inverse() * Vector2(0, world_y) - art.offset
+	var sy := clampi(int(local.y), 0, img.get_height() - 1)
+	var cx := int(-art.offset.x)
+	var l := cx
+	var r := cx
+	while l > 0 and img.get_pixel(l, sy).a < 0.5:
+		l -= 1
+	while r < img.get_width() - 1 and img.get_pixel(r, sy).a < 0.5:
+		r += 1
+	return (r - l) * art.global_scale.x
+
+
+## Laporkan apakah bagian gapura yang terlihat menumpuk dengan kotak HUD.
+func _gate_vs_hud(ex: Node, art: Sprite2D, geo: Dictionary, label: String) -> void:
+	var img: Image = geo["img"]
+	var to_tex := art.get_global_transform().affine_inverse() * ex.get_viewport().get_canvas_transform().affine_inverse()
+	var used: Rect2i = geo["used"]
+	var top_screen: Vector2 = ex.get_viewport().get_canvas_transform() * _gate_to_world(art, Vector2(used.position))
+	var hud_bottom := 0.0
+	var hits := 0
+	for r in _hud_rects(ex):
+		hud_bottom = maxf(hud_bottom, r.end.y)
+		var n := 0
+		var x := r.position.x
+		while x < r.end.x:
+			var yy := r.position.y
+			while yy < r.end.y:
+				var t: Vector2 = to_tex * Vector2(x, yy) - art.offset
+				if t.x >= 0 and t.y >= 0 and t.x < img.get_width() and t.y < img.get_height() \
+						and img.get_pixel(int(t.x), int(t.y)).a >= 0.5:
+					n += 1
+				yy += 1.0
+			x += 1.0
+		if n > 0:
+			hits += 1
+			print("[binar] gapura %s: menumpuk HUD %s, %d px" % [label, _rect_str(r), n])
+	print("[binar] gapura %s: puncak gapura y=%.0f (layar), bawah HUD terendah y=%.0f, HUD tertumpuk: %d" % [
+		label, top_screen.y, hud_bottom, hits])
+	if hits > 0:
+		print("[binar] PERHATIAN: gapura %s menumpuk HUD (dilaporkan, HUD tidak diubah)" % label)
+
+
+func _walk_to(ex: Node, p: BinarPlayer, target_x: float, stop_on_popup := true) -> void:
+	var action := "move_right" if target_x > p.global_position.x else "move_left"
+	Input.action_press(action)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().physics_frame
+		var x := p.global_position.x
+		if (action == "move_right" and x >= target_x) or (action == "move_left" and x <= target_x):
+			break
+		if stop_on_popup and ex._gate_popup != null and is_instance_valid(ex._gate_popup):
+			break
+	Input.action_release(action)
+	await _wait(0.9)  # Binar berhenti, kamera selesai menyusul
+
+
+## Lompat di tempat, foto di puncak lompatan.
+func _jump_shot(p: BinarPlayer, shot_name: String) -> void:
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	var t0 := Time.get_ticks_msec()
+	var shot_done := false
+	while Time.get_ticks_msec() - t0 < 2500:
+		await get_tree().physics_frame
+		if not shot_done and p.velocity.y >= 0.0 and not p.is_on_floor():
+			shot_done = true
+			print("[binar] %s: kepala di puncak y=%.0f" % [shot_name, _player_screen_rect(p).position.y])
+			await _shot(shot_name)
+		if shot_done and p.is_on_floor():
+			break
+	if not shot_done:
+		_fail("%s: Binar tidak melompat" % shot_name)
+	await _wait(0.3)
+
+
+func _press_button(root: Node, text: String) -> bool:
+	for c in root.find_children("*", "Button", true, false):
+		if (c as Button).text == text:
+			(c as Button).pressed.emit()
+			return true
+	return false
+
+
+func _check_gapura(biome_id: String) -> void:
+	GameState.current_biome = biome_id
+	GameState.bubble_tutorial_seen = true
+	var ex := (load("res://scenes/explore.tscn") as PackedScene).instantiate()
+	add_child(ex)
+	await _wait(1.2)
+	var p: BinarPlayer = ex._player
+	var gate := ex.get_node_or_null("Placeholders/Gate") as Node2D
+	var art := ex.get_node_or_null("Placeholders/Gate/ArtSprite") as Sprite2D
+	var glow := ex.get_node_or_null("Placeholders/Gate/Glow") as Sprite2D
+	if gate == null or art == null or glow == null:
+		_fail("%s: node Gate/ArtSprite/Glow tidak lengkap" % biome_id)
+		ex.queue_free()
+		return
+	for old in ["PoleL", "PoleR"]:
+		if gate.get_node_or_null(old) != null:
+			_fail("%s: placeholder %s masih ada" % [biome_id, old])
+	if gate.position.x != ex.GATE_X:
+		_fail("%s: Gate x %.0f != GATE_X %.0f" % [biome_id, gate.position.x, ex.GATE_X])
+
+	# Urutan gambar: cahaya < gapura < Binar.
+	var ph: Node = ex.get_node("Placeholders")
+	if not (ph.get_index() < p.get_index() and p.z_index == 0 and art.z_index == 0 and glow.z_index == 0):
+		_fail("%s: Binar tidak digambar di depan gapura" % biome_id)
+	if glow.get_index() > art.get_index():
+		_fail("%s: cahaya di depan gambar gapura" % biome_id)
+
+	# Warna per biome.
+	var want_tint: Color = ex.GATE_TINTS.get(biome_id, Color.WHITE)
+	if not art.modulate.is_equal_approx(want_tint):
+		_fail("%s: warna gapura %s, seharusnya %s" % [biome_id, art.modulate, want_tint])
+	print("[binar] gapura %s: warna %s" % [biome_id, art.modulate.to_html(false)])
+
+	# Ukuran dari alpha gambar.
+	var geo := _gate_geometry(art)
+	var base_y := _gate_to_world(art, Vector2(0, geo["base"])).y
+	var hole_top_y := _gate_to_world(art, Vector2(0, geo["hole_top"])).y
+	var head_y := p.global_position.y + BinarPlayer.FOOT_Y - p.body_size().y
+	var used: Rect2i = geo["used"]
+	var tl := _gate_to_world(art, Vector2(used.position))
+	var br := _gate_to_world(art, Vector2(used.end))
+	var waist_w := _gate_hole_width(art, geo, ex.GROUND_TOP - p.body_size().y / 2.0)
+	var feet_w := _gate_hole_width(art, geo, ex.GROUND_TOP - 6.0)
+	print("[binar] gapura %s: skala %.2f, tampil %.0fx%.0f (x %.0f..%.0f, atas y %.0f), dasar y %.1f (tanah %.0f)" % [
+		biome_id, art.global_scale.x, br.x - tl.x, br.y - tl.y, tl.x, br.x, tl.y, base_y, ex.GROUND_TOP])
+	print("[binar] gapura %s: lubang atas y %.1f (tinggi %.0f), kepala Binar y %.1f -> jarak %.1f; lebar lubang pinggang %.0f, kaki %.0f, badan %.0f" % [
+		biome_id, hole_top_y, ex.GROUND_TOP - hole_top_y, head_y, head_y - hole_top_y, waist_w, feet_w, p.body_size().x])
+	if absf(base_y - ex.GROUND_TOP) > 2.0:
+		_fail("%s: dasar gapura y %.1f tidak di tanah" % [biome_id, base_y])
+	if head_y - hole_top_y < GATE_HEAD_CLEARANCE:
+		_fail("%s: atas lubang terlalu dekat kepala (%.1f px)" % [biome_id, head_y - hole_top_y])
+	if minf(waist_w, feet_w) < p.body_size().x + 6.0:
+		_fail("%s: lubang terlalu sempit (%.0f px)" % [biome_id, minf(waist_w, feet_w)])
+
+	# Berjalan dari awal sampai tepat di depan gapura.
+	await _walk_to(ex, p, GATE_FRONT_X)
+	if ex._gate_popup != null and is_instance_valid(ex._gate_popup):
+		_fail("%s: gerbang terpicu sebelum x %.0f" % [biome_id, GATE_FRONT_X])
+	_gate_vs_hud(ex, art, geo, biome_id + " depan")
+	await _shot("gapura_%s_depan" % biome_id)
+	await _jump_shot(p, "gapura_%s_lompat_depan" % biome_id)
+
+	# Cahaya berdenyut.
+	var a_min := 1.0
+	var a_max := 0.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 3600:
+		await get_tree().process_frame
+		a_min = minf(a_min, glow.modulate.a)
+		a_max = maxf(a_max, glow.modulate.a)
+	print("[binar] gapura %s: cahaya alpha %.2f..%.2f" % [biome_id, a_min, a_max])
+	if a_max - a_min < 0.3:
+		_fail("%s: cahaya tidak berdenyut (%.2f..%.2f)" % [biome_id, a_min, a_max])
+
+	# Akhir level: area pemicu tidak diubah.
+	await _walk_to(ex, p, ex.GATE_X + 100.0)
+	if ex._gate_popup == null or not is_instance_valid(ex._gate_popup):
+		_fail("%s: gerbang tidak terpicu (x=%.0f)" % [biome_id, p.global_position.x])
+		ex.queue_free()
+		await _wait(0.3)
+		return
+	print("[binar] gapura %s: gerbang terpicu pada x=%.0f (GATE_X %.0f)" % [biome_id, p.global_position.x, ex.GATE_X])
+	await _shot("gapura_%s_akhir" % biome_id)
+
+	# "Jelajahi lagi" lalu lewat lubang gapura (tidak memicu ulang selama di area).
+	if not _press_button(ex._gate_popup, "Jelajahi lagi"):
+		_fail("%s: tombol Jelajahi lagi tidak ada" % biome_id)
+	await _wait(0.3)
+	await _walk_to(ex, p, ex.GATE_X)
+	_gate_vs_hud(ex, art, geo, biome_id + " lewat")
+	await _shot("gapura_%s_lewat" % biome_id)
+	if biome_id == "hujan":
+		var s0 := art.scale
+		var g0 := glow.scale
+		var gp0 := glow.position
+		var k := GATE_COMPARE_SCALE / s0.x
+		art.scale = s0 * k
+		glow.scale = g0 * k
+		glow.position = gp0 * k
+		_gate_vs_hud(ex, art, _gate_geometry(art), "hujan skala %.2f" % GATE_COMPARE_SCALE)
+		await _shot("gapura_hujan_lewat_skala%03d" % int(round(GATE_COMPARE_SCALE * 100.0)))
+		art.scale = s0
+		glow.scale = g0
+		glow.position = gp0
+	await _jump_shot(p, "gapura_%s_lompat_lewat" % biome_id)
+
+	# Keluar area lalu masuk lagi: popup muncul lagi, "Siap, ayo!" -> briefing.
+	await _walk_to(ex, p, ex.GATE_X + 90.0, false)
+	await _walk_to(ex, p, ex.GATE_X - 40.0)
+	if ex._gate_popup == null or not is_instance_valid(ex._gate_popup):
+		_fail("%s: gerbang tidak terpicu ulang" % biome_id)
+	else:
+		_press_button(ex._gate_popup, "Siap, ayo!")
+		await _wait(0.5)
+		if ex._briefing == null or not is_instance_valid(ex._briefing):
+			_fail("%s: briefing tidak muncul" % biome_id)
+		else:
+			await _shot("gapura_%s_briefing" % biome_id)
+	AudioManager.stop_voice()
+	ex.queue_free()
+	await _wait(0.3)
+
+
+# -------------------------------------------------------------------- tepi --
+
+## Jumlah piksel hitam di 3 kolom terluar kiri dan kanan, pada pita tanah
+## (y desain 326..359). Hasil: [kiri, kanan].
+func _edge_black(img: Image) -> Array[int]:
+	var k := img.get_width() / 640.0
+	var cols := int(ceil(3.0 * k))
+	var out: Array[int] = [0, 0]
+	for y in range(int(326.0 * k), img.get_height()):
+		for i in cols:
+			for side in 2:
+				var x := i if side == 0 else img.get_width() - 1 - i
+				var c := img.get_pixel(x, y)
+				if c.r + c.g + c.b < 0.15:
+					out[side] += 1
+	return out
+
+
+func _shot_edges(shot_name: String) -> void:
+	var img := await _shot(shot_name)
+	var black := _edge_black(img)
+	print("[binar] %s: piksel hitam di tepi kiri %d, kanan %d" % [shot_name, black[0], black[1]])
+	if black[0] > 0 or black[1] > 0:
+		_fail("%s: tepi layar hitam (kiri %d, kanan %d)" % [shot_name, black[0], black[1]])
+
+
+## Jalan ke satu arah sampai Binar berhenti (menempel tembok).
+func _walk_until_blocked(p: BinarPlayer, action: String) -> void:
+	Input.action_press(action)
+	var last := p.global_position.x
+	var still := 0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 6000 and still < 10:
+		await get_tree().physics_frame
+		still = still + 1 if absf(p.global_position.x - last) < 0.01 else 0
+		last = p.global_position.x
+	Input.action_release(action)
+	await _wait(0.9)
+
+
+func _check_tepi(biome_id: String) -> void:
+	GameState.current_biome = biome_id
+	GameState.bubble_tutorial_seen = true
+	var ex := (load("res://scenes/explore.tscn") as PackedScene).instantiate()
+	add_child(ex)
+	await _wait(1.2)
+	var p: BinarPlayer = ex._player
+	var cam := ex.get_viewport().get_camera_2d()
+	var inset: Array = ex.CAMERA_EDGE_INSET.get(biome_id, [0, 0])
+	var want_l := int(inset[0])
+	var want_r := int(ex.LEVEL_LENGTH) - int(inset[1])
+	print("[binar] tepi %s: kamera %d..%d (seharusnya %d..%d)" % [biome_id, cam.limit_left, cam.limit_right, want_l, want_r])
+	if cam.limit_left != want_l or cam.limit_right != want_r:
+		_fail("%s: batas kamera %d..%d, seharusnya %d..%d" % [biome_id, cam.limit_left, cam.limit_right, want_l, want_r])
+
+	# Posisi start tidak bergeser dan tidak terjepit tembok.
+	var start := ex.get_node("PlayerStart") as Node2D
+	var feet := p.global_position.y + BinarPlayer.FOOT_Y
+	var body := Rect2(p.global_position + Vector2(-p.body_size().x / 2.0, BinarPlayer.FOOT_Y - p.body_size().y), p.body_size())
+	var wall := ex.get_node("LeftWall") as Node2D
+	var wall_shape := wall.get_node("CollisionShape2D") as CollisionShape2D
+	var wall_right := wall.global_position.x + (wall_shape.shape as RectangleShape2D).size.x / 2.0
+	print("[binar] tepi %s: start x %.1f (PlayerStart %.1f), kaki y %.1f, tepi kiri badan x %.1f, tembok kanan x %.1f" % [
+		biome_id, p.global_position.x, start.global_position.x, feet, body.position.x, wall_right])
+	if absf(p.global_position.x - start.global_position.x) > 0.5:
+		_fail("%s: posisi start bergeser (%.1f vs %.1f)" % [biome_id, p.global_position.x, start.global_position.x])
+	if absf(feet - ex.GROUND_TOP) > 1.0:
+		_fail("%s: kaki di start tidak di tanah (y %.1f)" % [biome_id, feet])
+	if body.position.x < wall_right + 10.0:
+		_fail("%s: Binar di start terlalu dekat tembok" % biome_id)
+	if absf(wall_right - want_l) > 0.5:
+		_fail("%s: tembok kiri di x %.1f, seharusnya %d" % [biome_id, wall_right, want_l])
+	await _shot_edges("tepi_%s_start" % biome_id)
+
+	# Menempel tembok kiri: badan tidak terpotong tepi layar.
+	await _walk_until_blocked(p, "move_left")
+	var scr := _player_screen_rect(p)
+	print("[binar] tepi %s: menempel tembok, x %.1f, badan di layar %s" % [biome_id, p.global_position.x, _rect_str(scr)])
+	if scr.position.x < -0.5:
+		_fail("%s: Binar terpotong tepi kiri layar (%s)" % [biome_id, _rect_str(scr)])
+	await _shot_edges("tepi_%s_tembok_kiri" % biome_id)
+
+	# Ujung kanan (lewat gerbang: "Jelajahi lagi").
+	var target: float = ex.LEVEL_LENGTH - 40.0
+	await _walk_to(ex, p, target)
+	if ex._gate_popup != null and is_instance_valid(ex._gate_popup):
+		_press_button(ex._gate_popup, "Jelajahi lagi")
+		await _wait(0.3)
+		await _walk_to(ex, p, target)
+	print("[binar] tepi %s: ujung kanan x %.1f, kamera kiri layar x %.1f" % [
+		biome_id, p.global_position.x, -ex.get_viewport().get_canvas_transform().origin.x])
+	if p.global_position.x < target - 1.0:
+		_fail("%s: Binar tidak sampai ujung kanan (x %.1f)" % [biome_id, p.global_position.x])
+	await _shot_edges("tepi_%s_kanan" % biome_id)
+	AudioManager.stop_voice()
+	ex.queue_free()
+	await _wait(0.3)
