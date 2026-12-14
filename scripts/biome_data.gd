@@ -3,18 +3,28 @@ extends RefCounted
 ## Data statis semua bioma: teks dialog, kuis, warna, dan mini-game-nya.
 ## Semua teks diambil dari dokumen desain "KEBANGKITAN".
 ##
+## "quiz" = bank soal bioma (Hutan Hujan dan Sabana 10 soal, Mangrove 5). Tiap kuis
+## mengambil 5 soal acak dengan urutan acak, dan isi pilihan A-D tiap soal ikut
+## diacak (quiz.gd, draw_questions()). Teks soal: dokumen soal_kuis.txt dari tim.
+##
 ## Format soal kuis:
 ##   "q":           teks soal
-##   "options":     4 pilihan, urutan A-D sesuai storyboard
-##   "answer":      indeks pilihan yang benar (0 = A, 1 = B, 2 = C, 3 = D)
+##   "options":     4 pilihan, urutan sesuai dokumen soal (di layar diacak)
+##   "answer":      indeks pilihan yang benar DI DATA INI (0 = A, 1 = B, 2 = C, 3 = D);
+##                  setelah pilihan diacak, quiz.gd memindahkannya ke posisi baru
 ##   "explanation": penjelasan yang tampil setelah pemain menjawab
 ##   "image":       gambar objek di kartu jawaban (sesudah menjawab). Kosong = soal
 ##                  umum (cuaca, lokasi, manfaat): kartu memakai "zone_icon" bioma.
-##                  File yang belum ada tampil sebagai placeholder "?"; taruh file
-##                  dengan nama yang sama dan gambar langsung muncul.
+##                  File yang belum ada juga memakai "zone_icon"; taruh file dengan
+##                  nama yang sama dan gambar objek langsung muncul.
 ##
 ## "zone_icon" bioma: ikon zona yang tampil di layar soal (sama untuk semua soal
 ## bioma itu, supaya gambar tidak membocorkan jawaban).
+##
+## "quiz_exclusive_pairs" bioma: pasangan NOMOR soal (1 = soal pertama di "quiz",
+## sama dengan nomor di dokumen soal) yang tidak boleh keluar dalam satu kuis,
+## mis. dua soal yang mirip, atau teks soal yang satu menyebut jawaban soal lain.
+## Tanpa key ini = tidak ada larangan. Cek dengan tools/test_quiz_acak.tscn.
 
 const BIOMES := {
 	"hujan": {
@@ -49,20 +59,44 @@ const BIOMES := {
 			},
 		],
 		"quiz": [
+			# Soal 1
 			{
-				"q": "Hewan pemangsa langka yang hidup di hutan hujan Sumatera adalah...",
-				"options": ["Komodo", "Bekantan", "Singa", "Harimau sumatera"],
-				"answer": 3,
-				"explanation": "Harimau sumatera hanya hidup liar di Pulau Sumatera. Kalau hutannya hilang, rumahnya ikut hilang.",
-				"image": "res://assets/sprites/animals/harimau_sumatera.png",
+				"q": "Hutan yang selalu hijau, sangat basah, hangat, dan lembap sepanjang tahun disebut...",
+				"options": ["Sabana", "Hutan Mangrove", "Hutan Hujan Tropis", "Gurun"],
+				"answer": 2,
+				"explanation": "Hujan turun hampir sepanjang tahun dan udaranya hangat, jadi pohon tumbuh lebat dan hijau.",
+				"image": "",
 			},
+			# Soal 2
+			{
+				"q": "Di Indonesia, hutan hujan tropis yang luas banyak ditemukan di...",
+				"options": [
+					"Nusa Tenggara Timur",
+					"Sumatera dan Kalimantan",
+					"Pulau Madura",
+					"Kepulauan Seribu",
+				],
+				"answer": 1,
+				"explanation": "Dua pulau besar ini punya hujan melimpah, sehingga hutannya luas dan rimbun.",
+				"image": "",
+			},
+			# Soal 3
 			{
 				"q": "Pohon raksasa khas hutan hujan yang menjulang tinggi adalah pohon...",
 				"options": ["Akasia", "Bakau merah", "Meranti", "Kelapa"],
 				"answer": 2,
-				"explanation": "Meranti tumbuh tinggi di tanah yang sangat basah, hangat, dan lembap, dan teduhnya menjadi tempat hidup banyak makhluk.",
+				"explanation": "Meranti tumbuh tinggi di tanah yang basah, hangat, dan lembap.",
 				"image": "res://assets/sprites/map/trees/tree_meranti_1.png",
 			},
+			# Soal 4
+			{
+				"q": "Hewan pemangsa langka yang hidup di hutan hujan Sumatera adalah...",
+				"options": ["Komodo", "Bekantan", "Singa", "Harimau Sumatera"],
+				"answer": 3,
+				"explanation": "Harimau Sumatera hanya hidup liar di Pulau Sumatera. Kalau hutannya hilang, rumahnya ikut hilang.",
+				"image": "res://assets/sprites/animals/harimau_sumatera.png",
+			},
+			# Soal 5
 			{
 				"q": "Rafflesia arnoldii dikenal sebagai...",
 				"options": [
@@ -75,6 +109,7 @@ const BIOMES := {
 				"explanation": "Rafflesia arnoldii tumbuh di lantai hutan hujan, dan bunganya bisa selebar sekitar satu meter.",
 				"image": "res://assets/sprites/plants/rafflesia.png",
 			},
+			# Soal 6
 			{
 				"q": "Mengapa hutan hujan tropis sering disebut \"paru-paru dunia\"?",
 				"options": [
@@ -87,19 +122,62 @@ const BIOMES := {
 				"explanation": "Lewat fotosintesis, pohon ikut menyaring udara dan menyimpan karbon.",
 				"image": "",
 			},
+			# Soal 7
 			{
-				"q": "Bagaimana cuaca di hutan hujan tropis?",
+				"q": "Mengapa udara di hutan hujan tropis terasa lembap?",
 				"options": [
-					"Kering dan berdebu",
-					"Sangat basah, hangat, dan lembap sepanjang tahun",
-					"Dingin dan bersalju",
-					"Kemarau sangat panjang",
+					"Karena ada salju",
+					"Karena dekat gurun",
+					"Karena hujan sering turun dan air menguap dari tanah dan daun",
+					"Karena angin laut kencang",
 				],
-				"answer": 1,
-				"explanation": "Hujan turun hampir sepanjang tahun, jadi pepohonan bisa tumbuh tinggi dan rapat.",
+				"answer": 2,
+				"explanation": "Air hujan yang melimpah dan suhu hangat membuat udara selalu penuh uap air.",
 				"image": "",
 			},
+			# Soal 8
+			{
+				"q": "Daun pohon hutan hujan banyak yang lebar dengan ujung meruncing. Apa fungsinya?",
+				"options": [
+					"Supaya daun mudah gugur",
+					"Supaya air hujan cepat menetes jatuh",
+					"Supaya menarik lebah",
+					"Supaya bisa terbang",
+				],
+				"answer": 1,
+				"explanation": "Ujung yang meruncing membantu air hujan mengalir turun, jadi daun tidak basah terlalu lama.",
+				"image": "",
+			},
+			# Soal 9
+			{
+				"q": "Mengapa pohon besar seperti meranti penting bagi hutan hujan?",
+				"options": [
+					"Karena membuat hutan jadi kering",
+					"Karena teduhnya menjadi tempat hidup ribuan makhluk",
+					"Karena menghalangi hujan",
+					"Karena tidak punya daun",
+				],
+				"answer": 1,
+				"explanation": "Di bawah teduh meranti, banyak tumbuhan dan satwa bisa tumbuh dan berlindung.",
+				"image": "res://assets/sprites/map/trees/tree_meranti_1.png",
+			},
+			# Soal 10
+			{
+				"q": "Apa yang terjadi pada Harimau Sumatera kalau hutan hujan ditebang?",
+				"options": [
+					"Harimau jadi lebih banyak",
+					"Rumah dan tempat berburunya hilang",
+					"Harimau pindah ke laut",
+					"Tidak terjadi apa-apa",
+				],
+				"answer": 1,
+				"explanation": "Saat hutan hilang, harimau kehilangan tempat tinggal dan mangsanya, sehingga makin langka.",
+				"image": "res://assets/sprites/animals/harimau_sumatera.png",
+			},
 		],
+		# (3, 9) dan (4, 10): soal yang mirip. (2, 4) dan (2, 10): teks soal 4 dan 10
+		# menyebut "Sumatera", petunjuk untuk jawaban soal 2.
+		"quiz_exclusive_pairs": [[3, 9], [4, 10], [2, 4], [2, 10]],
 	},
 	"sabana": {
 		"name": "Hutan Sabana",
@@ -133,6 +211,33 @@ const BIOMES := {
 			},
 		],
 		"quiz": [
+			# Soal 1
+			{
+				"q": "Ciri utama sabana adalah...",
+				"options": [
+					"Pohon rapat sampai tanah gelap",
+					"Padang rumput luas dengan pohon yang jarang",
+					"Dipenuhi es",
+					"Tergenang air laut",
+				],
+				"answer": 1,
+				"explanation": "Sabana punya musim kemarau yang panjang, jadi rumput lebih dominan daripada pohon.",
+				"image": "",
+			},
+			# Soal 2
+			{
+				"q": "Di Indonesia, sabana banyak ditemukan di...",
+				"options": [
+					"Sumatera Barat",
+					"Kalimantan Tengah",
+					"Jawa Barat",
+					"Nusa Tenggara Timur dan Nusa Tenggara Barat",
+				],
+				"answer": 3,
+				"explanation": "Daerah ini lebih kering dan kemaraunya panjang, jadi padang rumput luas mudah tumbuh.",
+				"image": "",
+			},
+			# Soal 3
 			{
 				"q": "Bagaimana cuaca di sabana?",
 				"options": [
@@ -142,9 +247,18 @@ const BIOMES := {
 					"Lembap dan berkabut sepanjang tahun",
 				],
 				"answer": 2,
-				"explanation": "Air yang sedikit membuat rumput lebih mudah bertahan daripada pohon besar.",
+				"explanation": "Saat kemarau, tanah sabana kering dan retak, jadi hanya tumbuhan yang tahan panas yang bisa bertahan.",
 				"image": "",
 			},
+			# Soal 4
+			{
+				"q": "Pohon berkanopi lebar yang memberi teduh di sabana adalah...",
+				"options": ["Akasia", "Meranti", "Bakau merah", "Api-api"],
+				"answer": 0,
+				"explanation": "Akasia tahan tanah kering, dan teduhnya menjadi tempat berlindung bagi yang kepanasan.",
+				"image": "res://assets/sprites/map/trees/tree_akasia.png",
+			},
+			# Soal 5
 			{
 				"q": "Kadal terbesar di dunia yang hidup di padang sabana Nusa Tenggara Timur adalah...",
 				"options": ["Bunglon", "Komodo", "Cicak", "Bekantan"],
@@ -152,33 +266,71 @@ const BIOMES := {
 				"explanation": "Komodo hanya hidup liar di Indonesia, di Nusa Tenggara Timur.",
 				"image": "res://assets/sprites/animals/komodo.png",
 			},
+			# Soal 6
 			{
-				"q": "Rumput tinggi yang menjadi makanan penting bagi mamalia dan herbivora besar di sabana adalah rumput...",
+				"q": "Rumput tinggi yang menjadi makanan penting bagi herbivora besar di sabana adalah rumput...",
 				"options": ["Laut", "Teki", "Gajah", "Jepang"],
 				"answer": 2,
-				"explanation": "Rumput gajah membuat sabana tetap menjadi habitat bagi mamalia dan herbivora besar.",
+				"explanation": "Selama rumput gajah tumbuh, padang sabana tetap menjadi habitat bagi herbivora besar.",
 				"image": "res://assets/sprites/plants/rumput_gajah.png",
 			},
+			# Soal 7
 			{
-				"q": "Pohon berkanopi lebar yang tahan kemarau dan tumbuh di padang sabana adalah...",
-				"options": ["Meranti", "Bakau merah", "Akasia", "Api-api"],
-				"answer": 2,
-				"explanation": "Akasia tahan kering, dan teduhnya menjadi tempat berlindung hewan dari terik matahari.",
-				"image": "res://assets/sprites/map/trees/tree_akasia.png",
-			},
-			{
-				"q": "Sabana di Indonesia banyak dijumpai di...",
+				"q": "Sabana penting karena menjadi habitat bagi...",
 				"options": [
-					"Puncak gunung bersalju",
-					"Nusa Tenggara Timur dan Nusa Tenggara Barat",
-					"Dasar laut",
-					"Tengah kota",
+					"Ikan dan kepiting",
+					"Beruang kutub",
+					"Pinguin",
+					"Mamalia herbivora besar",
 				],
-				"answer": 1,
-				"explanation": "Kemarau yang panjang di Nusa Tenggara membuat padang rumput lebih mudah tumbuh daripada hutan lebat.",
+				"answer": 3,
+				"explanation": "Rumput yang melimpah menjadi makanan mereka, jadi padang sabana harus dijaga.",
 				"image": "",
 			},
+			# Soal 8
+			{
+				"q": "Mengapa pohon di sabana tumbuh jarang?",
+				"options": [
+					"Hujan turun setiap hari",
+					"Tanahnya selalu tergenang",
+					"Musim kemarau panjang dan hujannya lebih sedikit",
+					"Suhunya selalu beku",
+				],
+				"answer": 2,
+				"explanation": "Air yang terbatas membuat rumput lebih mudah bertahan daripada pohon besar.",
+				"image": "",
+			},
+			# Soal 9
+			{
+				"q": "Apa bahaya yang sering mengancam sabana saat kemarau panjang?",
+				"options": [
+					"Banjir besar",
+					"Kebakaran padang rumput",
+					"Hujan salju",
+					"Gelombang pasang",
+				],
+				"answer": 1,
+				"explanation": "Rumput kering mudah terbakar dan apinya bisa menyebar cepat, sehingga mengancam satwa di sekitarnya.",
+				"image": "",
+			},
+			# Soal 10
+			{
+				"q": "Mengapa teduh pohon akasia penting di sabana?",
+				"options": [
+					"Karena siang hari sangat dingin",
+					"Karena siang hari terik dan teduhnya jadi tempat berlindung",
+					"Karena sering turun salju",
+					"Karena tanahnya tergenang",
+				],
+				"answer": 1,
+				"explanation": "Matahari di sabana sangat terik di siang hari, jadi pohon berkanopi lebar jadi tempat berteduh.",
+				"image": "res://assets/sprites/map/trees/tree_akasia.png",
+			},
 		],
+		# (3, 8) dan (4, 10): soal yang mirip. (6, 7): teks soal 6 menyebut "herbivora
+		# besar" (jawaban soal 7). (2, 5): teks soal 5 menyebut "Nusa Tenggara Timur"
+		# (jawaban soal 2).
+		"quiz_exclusive_pairs": [[3, 8], [4, 10], [6, 7], [2, 5]],
 	},
 	"mangrove": {
 		"name": "Hutan Mangrove",
