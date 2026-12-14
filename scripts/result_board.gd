@@ -52,7 +52,12 @@ const NOTE_COLOR := Color("8a5a2b")
 ## sedikit lebih tinggi di tengah baris 3 tombol (seperti desain).
 const BUTTON_SIZE_PX := 205.0
 const HOME_BUTTON_SIZE_PX := 245.0
-const BUTTON_GAP_PX := 4.0
+## Celah antar bingkai putih tombol, sama dengan mockup (~21 px papan). Baris
+## 3 tombol = 697 px (x 322-1020), tetap di antara kedua paku (x 91-164 dan
+## 1090-1162) dan di dalam kertas.
+const BUTTON_GAP_PX := 21.0
+## Tengah baris tombol = tengah kertas (seperti mockup), jadi ulangi dan lanjut
+## berjarak sama dari tombol rumah. Paku di gambar papan sendiri tidak simetris.
 const BUTTON_ROW_CENTER_X_PX := 671.0
 const BUTTON_CENTER_Y_PX := 1113.0
 const HOME_CENTER_Y_PX := 1059.0
@@ -270,16 +275,7 @@ func _texture(file: String) -> TextureRect:
 	return r
 
 
-## Tombol gambar persegi dengan efek hover membesar (sama seperti tombol lain)
-## dan sedikit gelap saat ditekan. Suara klik dipasang otomatis oleh AudioManager.
+## Tombol gambar persegi (UI.image_button: hover membesar, gelap saat ditekan,
+## sama dengan ikon Ulangi di HUD).
 func _button(file: String, tip: String, side: float) -> TextureButton:
-	var b := TextureButton.new()
-	b.texture_normal = load(RESULT_DIR + file) as Texture2D
-	b.ignore_texture_size = true
-	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	b.size = Vector2(side, side)
-	b.tooltip_text = tip
-	b.button_down.connect(func() -> void: b.modulate = Color(0.85, 0.85, 0.85))
-	b.button_up.connect(func() -> void: b.modulate = Color.WHITE)
-	UI.add_hover_motion(b)
-	return b
+	return UI.image_button(load(RESULT_DIR + file) as Texture2D, side, tip)

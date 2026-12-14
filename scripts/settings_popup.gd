@@ -40,7 +40,7 @@ const SOUND_ICONS := {
 ## Mockup 2880x2048 dipetakan dengan skala 360/2048 ke koordinat "Frame"
 ## (screen_rect). Frame lalu digeser di _layout() supaya bagian papan isi yang
 ## terlihat (BOARD_VISIBLE) tepat di tengah area popup = area parent yang terlihat
-## (640x360 di game, 640x455 di menu utama), di kedua versi.
+## (640x360, termasuk menu utama), di kedua versi.
 const FRAME_SIZE := Vector2(640, 360)
 const MOCKUP_SCALE := 360.0 / 2048.0
 const MOCKUP_ORIGIN := Vector2((640.0 - 2880.0 * MOCKUP_SCALE) / 2.0, 12.0)

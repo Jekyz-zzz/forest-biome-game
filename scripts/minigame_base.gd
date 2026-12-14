@@ -25,6 +25,8 @@ var _pause_menu: Control
 ## Popup Pengaturan yang dibuka dari menu Jeda (null bila tertutup).
 var _settings_popup: SettingsPopup
 var _confirm_popup: Control
+## Ikon Ulangi di HUD (kiri tombol Jeda).
+var _retry_button: TextureButton
 ## true setelah pemain memilih keluar: jeda tidak bisa dibuka/tutup lagi
 ## selama fade pindah scene.
 var _leaving := false
@@ -102,6 +104,8 @@ func _build_hud() -> void:
 	# Bila teks lebih lebar dari 70 px, tepi kanan tetap di x=630.
 	pause_btn.reset_size()
 	pause_btn.position.x = 630.0 - pause_btn.size.x
+	# Ikon Ulangi di kiri Jeda, setinggi dan sejajar (scripts/retry_button.gd).
+	_retry_button = RetryButton.add_beside(_hud_layer, pause_btn, _confirm_retry)
 
 	_freeze_label = UI.label("", 18, Color("bfe8ff"), HORIZONTAL_ALIGNMENT_CENTER)
 	_freeze_label.size = Vector2(600, 30)
@@ -234,6 +238,30 @@ func _on_retry() -> void:
 	get_tree().reload_current_scene()
 
 
+## Ikon Ulangi di HUD: game dijeda (tanpa menu Jeda) selama konfirmasi
+## "Ulangi level ini?". Ya = _on_retry() (sama dengan tombol Ulangi lama),
+## Batal / Esc = lanjut main.
+func _confirm_retry() -> void:
+	if _game_over_open or _leaving or _paused or _confirm_open():
+		return
+	_paused = true
+	_on_pause_opened()
+	_confirm_popup = ConfirmPopup.open(_hud_layer, RetryButton.CONFIRM_MESSAGE, _retry_level)
+	_confirm_popup.tree_exited.connect(_on_retry_confirm_closed)
+
+
+func _retry_level() -> void:
+	_leaving = true
+	_on_retry()
+
+
+func _on_retry_confirm_closed() -> void:
+	if _leaving or not is_inside_tree():
+		return
+	_paused = false
+	_on_pause_closed()
+
+
 func _leave_to_map() -> void:
 	_leaving = true
 	GameState.change_scene("res://scenes/map.tscn")
@@ -279,10 +307,7 @@ func _build_pause_menu() -> Control:
 	resume.pressed.connect(_set_paused.bind(false))
 	v.add_child(resume)
 
-	var restart := UI.button("Ulangi", 16)
-	restart.pressed.connect(_on_retry)
-	v.add_child(restart)
-
+	# Ulangi tidak lagi di sini: ikon di HUD (kiri Jeda), lihat _confirm_retry().
 	var settings_btn := UI.button("Pengaturan", 16)
 	settings_btn.pressed.connect(_open_settings)
 	v.add_child(settings_btn)

@@ -18,6 +18,8 @@ var _fire_proto: Node2D
 const FIRE_DB_MIN := -18.0
 const FIRE_DB_MAX := 0.0
 const FIRE_LOUDEST := 8
+## Jarak baris "Hutan:" + daun ke ikon Ulangi di HUD (px desain).
+const HEALTH_ROW_GAP := 10.0
 
 
 ## Ikon daun kecil untuk kesehatan hutan.
@@ -52,6 +54,12 @@ func _build_world() -> void:
 		var leaf := LeafIcon.new()
 		health_row.add_child(leaf)
 		_health_icons.append(leaf)
+	# Tepi kanan baris ditambatkan HEALTH_ROW_GAP px di kiri ikon Ulangi HUD
+	# (dulu x tetap 415, kini ikon Ulangi ada di kiri tombol Jeda).
+	health_row.reset_size()
+	# Tinggi y = 7 tetap, sejajar label Waktu/Koin di kiri atas.
+	if _retry_button != null:
+		health_row.position.x = _retry_button.position.x - HEALTH_ROW_GAP - health_row.size.x
 
 
 func _game_tick(delta: float) -> void:
