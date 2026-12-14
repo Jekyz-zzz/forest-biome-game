@@ -2,7 +2,8 @@ class_name ResultBoard
 extends Control
 ## Layar hasil bersama untuk kuis (quiz.gd) dan mini-game (results.gd):
 ## latar hutan buram, banner VICTORY/DEFEAT, papan kayu berisi bintang +
-## baris [label, nilai] (font Kavoon) + catatan kecil + deretan tombol gambar
+## baris [label, nilai] (label Hey Comic, angka ZT Nature Black) + catatan kecil
+## + deretan tombol gambar
 ## (ulangi / rumah / lanjut), dan 1-2 baris pesan di bawah papan.
 ## Tata letak mengikuti desain docs/mockups/kalo_menang.png dan kalo_kalah.png.
 ##
@@ -14,7 +15,6 @@ extends Control
 ## Aset di assets/ui/results/ (cara ganti: PANDUAN_ASET.md §8).
 
 const RESULT_DIR := "res://assets/ui/results/"
-const RESULT_FONT_PATH := "res://assets/fonts/Kavoon-Regular.ttf"
 
 ## --- Posisi di layar (koordinat desain 640x360) ---
 ## Papan kayu memakai proporsi asli result_board.png, tinggi tetap, di tengah.
@@ -42,7 +42,7 @@ const ROWS_RIGHT_PX := 1059.0
 ## Titik tengah blok baris (2 baris di desain) dan jarak antarbaris.
 const ROWS_CENTER_Y_PX := 753.0
 const ROW_PITCH_PX := 120.0
-## Ukuran font baris nilai (Kavoon), tinggi huruf kapital sama dengan desain.
+## Ukuran font baris nilai, tinggi huruf kapital mendekati desain.
 const ROW_FONT_PX := 112.0
 const ROW_COLOR := Color("4a2a12")
 ## Catatan kecil di kertas (mis. bonus kartu), font biasa, di bawah baris nilai.
@@ -187,12 +187,11 @@ func _build_board() -> Control:
 	return board
 
 
-## Baris nilai: label rata kiri dan angka rata kanan, keduanya cokelat tua.
+## Baris nilai: label rata kiri (font judul, Hey Comic) dan angka rata kanan
+## (BoldLabel, ZT Nature Black: Hey Comic gratis tidak punya angka 0, jadi
+## semua angka memakai satu font supaya gayanya tidak campur), cokelat tua.
 ## Blok baris dipusatkan di ROWS_CENTER_Y_PX; catatan kecil di bawahnya.
 func _build_rows(board: Control) -> void:
-	var font: Font = null
-	if ResourceLoader.exists(RESULT_FONT_PATH):
-		font = load(RESULT_FONT_PATH) as Font
 	var font_size := int(round(ROW_FONT_PX * _k))
 	var pitch := ROW_PITCH_PX * _k
 	var left := ROWS_LEFT_PX * _k
@@ -204,9 +203,9 @@ func _build_rows(board: Control) -> void:
 		var center_y := first_center + pitch * float(i)
 		var key := UI.label(String(row[0]), font_size, ROW_COLOR)
 		var value := UI.label(String(row[1]), font_size, ROW_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
+		key.theme_type_variation = &"TitleLabel"
+		value.theme_type_variation = &"BoldLabel"
 		for l in [key, value]:
-			if font != null:
-				l.add_theme_font_override("font", font)
 			# Kilau terang tipis di bawah huruf, seperti desain.
 			l.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.55))
 			l.add_theme_constant_override("shadow_offset_x", 0)

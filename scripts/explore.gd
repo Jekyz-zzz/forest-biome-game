@@ -44,8 +44,6 @@ const HUD_TOP := 6.0
 ## Tinggi kapsul koin dan tombol Jeda. Kalau teks Jeda butuh lebih tinggi,
 ## kapsul koin mengikuti tinggi Jeda.
 const HUD_HEIGHT := 32.0
-## Angka koin memakai font peta (Kavoon), gaya sama dengan koin di peta.
-const HUD_COIN_FONT_PATH := "res://assets/fonts/Kavoon-Regular.ttf"
 ## Kapsul koin: latar gelap lebih pekat + garis tepi krem tipis, supaya tetap
 ## jelas di latar gelap (Hutan Hujan) maupun terang (Sabana).
 const HUD_CAPSULE_BG := Color(0.03, 0.06, 0.04, 0.72)
@@ -522,8 +520,6 @@ func _build_coin_capsule(height: float) -> PanelContainer:
 	_coin_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_coin_label.add_theme_color_override("font_outline_color", Color(0.1176, 0.2392, 0.1608, 1))
 	_coin_label.add_theme_constant_override("outline_size", 5)
-	if ResourceLoader.exists(HUD_COIN_FONT_PATH):
-		_coin_label.add_theme_font_override("font", load(HUD_COIN_FONT_PATH) as Font)
 	row.add_child(_coin_label)
 	GameState.coins_changed.connect(_on_coins_changed)
 	return capsule
@@ -554,7 +550,7 @@ func _build_name_banner(height: float) -> void:
 	_name_banner.add_theme_stylebox_override("panel", sb)
 
 	var name_l := UI.label(String(data["name"]), 14, WOOD_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-	name_l.theme_type_variation = &"TitleLabel"  # MagicSound
+	name_l.theme_type_variation = &"TitleLabel"  # font judul (Hey Comic)
 	name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_banner.add_child(name_l)
 	_name_banner.custom_minimum_size = Vector2(0, height)
@@ -975,7 +971,7 @@ func _build_pause_menu() -> Control:
 
 	var v := UI.vbox(10)
 	box.add_child(v)
-	# Judul menu Jeda: nama biome (MagicSound), lalu keterangan kecil.
+	# Judul menu Jeda: nama biome (font judul), lalu keterangan kecil.
 	v.add_child(UI.title(String(data["name"]), 18))
 	v.add_child(UI.label("Istirahat sejenak", 14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER))
 

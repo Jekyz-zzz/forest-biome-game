@@ -176,7 +176,7 @@ func _show_question() -> void:
 	var btn_w := (float(INNER_W) - 8.0) / 2.0
 	for i in range(opts.size()):
 		var b := UI.button("%s. %s" % [LETTERS[i], String(opts[i])], 13, Vector2(btn_w, 34))
-		# Teks pilihan panjang: font biasa + margin rapat (variasi theme "ButtonLong").
+		# Teks pilihan panjang: font teks + margin rapat (variasi theme "ButtonLong").
 		b.theme_type_variation = &"ButtonLong"
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -207,11 +207,13 @@ func _on_answer(chosen: int, btn: Button) -> void:
 		AudioManager.play_sfx(&"quiz_correct")
 		feedback = UI.label("Tepat sekali!", 15, Color("bdf2a0"))
 		_paint(btn, COLOR_RIGHT_BG, COLOR_RIGHT_BORDER)
+		_emphasize(btn)
 	else:
 		AudioManager.play_sfx(&"quiz_wrong")
 		feedback = UI.label("Belum tepat, yuk ingat lagi.", 15, UI.RED)
 		_paint(btn, COLOR_WRONG_BG, COLOR_WRONG_BORDER)
 		_paint(_option_buttons[correct], COLOR_RIGHT_BG, COLOR_RIGHT_BORDER)
+		_emphasize(_option_buttons[correct])
 
 	var tw := create_tween()
 	tw.tween_property(
@@ -251,6 +253,13 @@ func _tight_margins(sb: StyleBoxFlat) -> void:
 	sb.content_margin_right = 10
 	sb.content_margin_top = 6
 	sb.content_margin_bottom = 6
+
+
+## Jawaban benar ditebalkan (ZT Nature Black) sebagai penekanan.
+func _emphasize(b: Button) -> void:
+	var bold := UI.bold_font()
+	if bold != null:
+		b.add_theme_font_override("font", bold)
 
 
 func _paint(b: Button, bg: Color, border: Color) -> void:
