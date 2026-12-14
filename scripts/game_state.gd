@@ -66,7 +66,11 @@ const CARDS := {
 var coins := 0
 var equipped_card := ""
 var owned_cards: Dictionary = {}
-var settings := {"music": true, "sfx": true}
+## Pengaturan suara (popup Pengaturan, lihat AudioManager.set_volume):
+## "<jenis>_volume" = volume 0-100 kelipatan 10 (0 = bisu), "<jenis>_last" =
+## volume terakhir di atas 0, dipakai ikon untuk membunyikan lagi setelah bisu.
+## Jenis: "music" (bus Music) dan "sfx" (bus SFX + Voice).
+var settings := {"music_volume": 100, "sfx_volume": 100, "music_last": 100, "sfx_last": 100}
 ## Tutorial "Tekan E atau klik gelembung untuk lanjut" di gelembung bicara
 ## explore sudah dilihat. Save lama tanpa key ini = belum pernah.
 var bubble_tutorial_seen := false
@@ -331,6 +335,21 @@ func new_game() -> void:
 	coins_changed.emit(coins)
 
 
+## Save lama menyimpan toggle nyala/mati ("music"/"sfx" = true/false); kini
+## volume 0-100: nyala = 100, mati = 0. Angka dari JSON (float) dirapikan ke
+## kelipatan 10.
+func _migrate_settings(loaded: Dictionary) -> void:
+	for kind in ["music", "sfx"]:
+		if loaded.has(kind) and not loaded.has(kind + "_volume"):
+			settings[kind + "_volume"] = 100 if bool(loaded[kind]) else 0
+			settings[kind + "_last"] = 100
+		settings.erase(kind)
+		var volume := clampi(snappedi(int(settings.get(kind + "_volume", 100)), 10), 0, 100)
+		var last := clampi(snappedi(int(settings.get(kind + "_last", 100)), 10), 10, 100)
+		settings[kind + "_volume"] = volume
+		settings[kind + "_last"] = volume if volume > 0 else last
+
+
 ## Dipanggil gelembung bicara explore setelah tekan pertama saat tutorial tampil.
 func mark_bubble_tutorial_seen() -> void:
 	if bubble_tutorial_seen:
@@ -381,6 +400,7 @@ func load_game() -> void:
 
 	var loaded_settings: Dictionary = data.get("settings", {})
 	settings.merge(loaded_settings, true)
+	_migrate_settings(loaded_settings)
 	bubble_tutorial_seen = bool(data.get("bubble_tutorial_seen", false))
 
 	var loaded_progress: Dictionary = data.get("biome_progress", {})

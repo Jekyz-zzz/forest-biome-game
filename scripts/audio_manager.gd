@@ -9,8 +9,9 @@ extends Node
 ## cukup timpa file dengan nama (ID) yang sama.
 ##
 ## Bus (default_bus_layout.tres): Music, SFX, Voice.
-## Toggle "Musik" membisukan bus Music; toggle "Efek Suara" membisukan SFX dan
-## Voice. Nilainya diambil dari GameState.settings (ikut tersimpan di save).
+## Slider "Musik" di popup Pengaturan mengatur bus Music; slider "Efek Suara"
+## mengatur SFX dan Voice. Volume 0-100 disimpan di GameState.settings (ikut
+## tersimpan di save); 0 = bus dibisukan. Lihat set_volume / toggle_mute.
 ##
 ## Musik dipilih otomatis setiap kali scene berganti (lihat SCENE_MUSIC).
 ## Semua tombol otomatis berbunyi klik; ganti bunyinya per tombol dengan
@@ -81,6 +82,13 @@ const FILE_VOLUME_DB := {
 const MUSIC_DUCK_DB := -10.0
 const MUSIC_DUCK_FADE := 0.3
 
+## Jenis volume di popup Pengaturan -> bus yang diaturnya.
+const VOLUME_BUSES := {
+	"music": ["Music"],
+	"sfx": ["SFX", "Voice"],
+}
+const VOLUME_STEP := 10
+
 ## File audio yang diminta tapi tidak ditemukan ("kategori/id"), dicatat sekali.
 var missing: PackedStringArray = []
 
@@ -143,11 +151,10 @@ func _update_music_duck() -> void:
 	_duck_tween.tween_method(_set_music_duck, _duck_db, MUSIC_DUCK_DB if want else 0.0, MUSIC_DUCK_FADE)
 
 
+## Ducking ditambahkan di atas volume slider Musik (bukan menimpanya).
 func _set_music_duck(db: float) -> void:
 	_duck_db = db
-	var idx := AudioServer.get_bus_index("Music")
-	if idx != -1:
-		AudioServer.set_bus_volume_db(idx, db)
+	_set_bus_volume("Music", get_volume("music"), _duck_db)
 
 
 ## true selama musik dikecilkan karena voice over (dipakai script tes).
@@ -157,14 +164,47 @@ func is_music_ducked() -> bool:
 
 # ---------------------------------------------------------------- setting --
 
-## Terapkan toggle Musik / Efek Suara dari GameState.settings ke bus.
-## Dipanggil saat game dibuka dan setiap kali toggle di popup Setting ditekan.
+## Terapkan volume Musik / Efek Suara dari GameState.settings ke bus.
+## Dipanggil saat game dibuka dan setiap kali volume diubah (set_volume).
 func apply_settings() -> void:
-	var music_on := bool(GameState.settings.get("music", true))
-	var sfx_on := bool(GameState.settings.get("sfx", true))
-	_set_bus_mute("Music", not music_on)
-	_set_bus_mute("SFX", not sfx_on)
-	_set_bus_mute("Voice", not sfx_on)
+	for kind in VOLUME_BUSES:
+		for bus_name in VOLUME_BUSES[kind]:
+			_set_bus_volume(bus_name, get_volume(kind), _duck_db if bus_name == "Music" else 0.0)
+
+
+## Volume "music" atau "sfx", 0-100.
+func get_volume(kind: String) -> int:
+	return int(GameState.settings.get(kind + "_volume", 100))
+
+
+## Ubah volume (dibulatkan ke kelipatan 10, 0-100), simpan ke save, lalu
+## terapkan ke bus. Volume di atas 0 diingat untuk toggle_mute.
+func set_volume(kind: String, percent: int) -> void:
+	var v := clampi(snappedi(percent, VOLUME_STEP), 0, 100)
+	if v == get_volume(kind):
+		return
+	GameState.settings[kind + "_volume"] = v
+	if v > 0:
+		GameState.settings[kind + "_last"] = v
+	GameState.save_game()
+	apply_settings()
+
+
+## Ikon di sebelah slider: bisukan, atau kembalikan volume terakhir sebelum bisu.
+func toggle_mute(kind: String) -> void:
+	if get_volume(kind) > 0:
+		set_volume(kind, 0)
+	else:
+		set_volume(kind, maxi(int(GameState.settings.get(kind + "_last", 100)), VOLUME_STEP))
+
+
+## Persen slider -> dB. Kurva kuadrat supaya tiap langkah 10% terdengar
+## kira-kira sama besar (50% = -12 dB, 10% = -40 dB). 0 = bisu.
+static func volume_to_db(percent: int) -> float:
+	if percent <= 0:
+		return SILENT_DB
+	var x := clampf(percent / 100.0, 0.0, 1.0)
+	return linear_to_db(x * x)
 
 
 # ------------------------------------------------------------------ musik --
@@ -336,7 +376,7 @@ func seek_voice(seconds: float) -> void:
 		_voice.seek(maxf(seconds, 0.0))
 
 
-## true bila voice over tidak terdengar (toggle Efek Suara dimatikan).
+## true bila voice over tidak terdengar (volume Efek Suara 0).
 func is_voice_muted() -> bool:
 	var idx := AudioServer.get_bus_index("Voice")
 	return idx != -1 and AudioServer.is_bus_mute(idx)
@@ -501,7 +541,9 @@ func _ensure_buses() -> void:
 		AudioServer.set_bus_send(idx, &"Master")
 
 
-func _set_bus_mute(bus_name: String, mute: bool) -> void:
+func _set_bus_volume(bus_name: String, percent: int, extra_db := 0.0) -> void:
 	var idx := AudioServer.get_bus_index(bus_name)
-	if idx != -1:
-		AudioServer.set_bus_mute(idx, mute)
+	if idx == -1:
+		return
+	AudioServer.set_bus_mute(idx, percent <= 0)
+	AudioServer.set_bus_volume_db(idx, volume_to_db(percent) + extra_db)
