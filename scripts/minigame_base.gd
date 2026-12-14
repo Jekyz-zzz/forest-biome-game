@@ -22,6 +22,8 @@ var _card_label: Label
 var _freeze_label: Label
 var _tutorial_label: Label
 var _pause_menu: Control
+## Popup Pengaturan yang dibuka dari menu Jeda (null bila tertutup).
+var _settings_popup: SettingsPopup
 var _confirm_popup: Control
 ## true setelah pemain memilih keluar: jeda tidak bisa dibuka/tutup lagi
 ## selama fade pindah scene.
@@ -281,6 +283,10 @@ func _build_pause_menu() -> Control:
 	restart.pressed.connect(_on_retry)
 	v.add_child(restart)
 
+	var settings_btn := UI.button("Pengaturan", 16)
+	settings_btn.pressed.connect(_open_settings)
+	v.add_child(settings_btn)
+
 	var exit_btn := UI.button("Keluar ke Peta", 16)
 	exit_btn.pressed.connect(_confirm_leave.bind(_leave_to_map))
 	v.add_child(exit_btn)
@@ -291,6 +297,22 @@ func _build_pause_menu() -> Control:
 
 	root.visible = false
 	return root
+
+
+## Pengaturan dari menu Jeda: game tetap jeda, menu Jeda disembunyikan selama
+## popup terbuka lalu tampil lagi saat popup ditutup (X, Esc, klik di luar).
+func _open_settings() -> void:
+	if _settings_open():
+		return
+	_pause_menu.visible = false
+	_settings_popup = SettingsPopup.open(_hud_layer)
+	_settings_popup.closed.connect(func() -> void:
+		if _paused and _pause_menu != null:
+			_pause_menu.visible = true)
+
+
+func _settings_open() -> bool:
+	return _settings_popup != null and is_instance_valid(_settings_popup)
 
 
 ## Konfirmasi keluar (Ya / Batal), sama untuk "Keluar ke Peta" dan "Menu Utama".
@@ -306,6 +328,9 @@ func _confirm_open() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
+		# Popup Pengaturan menutup dirinya sendiri (kembali ke menu Jeda).
+		if _settings_open():
+			return
 		# Esc/P saat konfirmasi terbuka = Batal, menu Jeda tetap tampil.
 		if _confirm_open() and not _leaving:
 			_confirm_popup.queue_free()

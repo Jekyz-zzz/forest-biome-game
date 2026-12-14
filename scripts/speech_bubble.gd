@@ -503,6 +503,13 @@ func _process(delta: float) -> void:
 ## Cara input terakhir menentukan teks petunjuk. Tidak memakai event (tidak
 ## menghalangi input lain).
 func _input(event: InputEvent) -> void:
+	note_input(event)
+
+
+## Catat cara input terakhir ke `touch_mode` (dipakai juga oleh toko).
+## Mengembalikan true kalau mode berubah.
+static func note_input(event: InputEvent) -> bool:
+	var before := touch_mode
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		touch_mode = true
 	elif event is InputEventKey or event is InputEventJoypadButton:
@@ -510,6 +517,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
 		# Klik/gerak mouse asli (bukan tiruan dari sentuhan).
 		touch_mode = false
+	return touch_mode != before
 
 
 ## Petunjuk kanan bawah sesuai keadaan: tutorial (sekali) > mengetik ("Lewati")
