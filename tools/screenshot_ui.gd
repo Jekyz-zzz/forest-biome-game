@@ -149,9 +149,12 @@ func _shot_main_menu() -> void:
 		r.queue_free()
 	await get_tree().process_frame
 
+	# Popup Pengaturan diuji lengkap di tools/screenshot_settings.tscn.
 	var popup: SettingsPopup = menu._open_settings()
 	await _settle()
-	await _shot_settings_combos(popup, "settings")
+	await _shot("settings")
+	popup.close()
+	await _settle()
 	menu._open_credits()
 	await _settle()
 	await _shot("main_menu_credits")
@@ -169,21 +172,6 @@ func _shot_simple(path: String, shot_name: String, wait := 0.0) -> void:
 	await get_tree().process_frame
 
 
-## 4 kombinasi musik x efek di popup pengaturan (tampilan saja;
-## _on_toggle/save tidak dipanggil).
-func _shot_settings_combos(popup: SettingsPopup, prefix: String, combos := [[true, true], [true, false], [false, true], [false, false]]) -> void:
-	var icons := popup.find_children("*", "TextureButton", true, false)
-	for combo in combos:
-		for i in icons.size():
-			var icon := icons[i] as TextureButton
-			var on: bool = combo[i]
-			icon.set_pressed_no_signal(on)
-			var status := icon.get_parent().get_child(1) as Label
-			popup._show_toggle_state(icon, status, ["Musik", "Efek Suara"][i], on)
-		await _settle()
-		await _shot("%s_musik_%s_efek_%s" % [prefix, "nyala" if combo[0] else "mati", "nyala" if combo[1] else "mati"])
-
-
 func _shot_map() -> void:
 	# Hanya di memori: cegah popup ending menutupi peta (tidak disimpan).
 	GameState.ending_shown = true
@@ -198,8 +186,7 @@ func _shot_map() -> void:
 	var popup: SettingsPopup = map._open_settings()
 	await _settle()
 	await _shot("map_settings")
-	await _shot_settings_combos(popup, "map_settings", [[false, true]])
-	popup.queue_free()
+	popup.close()
 	await _settle()
 	map._on_zone_pressed("hujan")
 	await _settle()

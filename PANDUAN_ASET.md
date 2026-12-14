@@ -45,7 +45,7 @@ di scene:
 | Ukuran font | Konstanta `PLANK_FONT_SIZE` (24) di `scripts/main_menu.gd`, seragam untuk ketiga papan; 24 dipilih agar SETTING muat di badan papan dengan margin. `CREDITS_FONT_SIZE` (24) untuk tombol KREDIT, `POPUP_TITLE_FONT_SIZE` (28) untuk judul popup. |
 | Warna teks | Konstanta `INK`, `INK_HOVER`, `INK_PRESSED`, `CREAM_OUTLINE`, `SHADOW` di `scripts/main_menu.gd`. |
 | Efek hover | `_on_plank_hover()` di `scripts/main_menu.gd`: tombol membesar (1.08x), menyala, dan bergoyang halus. Efek tekan ada di `_on_plank_down/up`. |
-| Kredit | Tombol kecil `KREDIT` di kiri bawah; isi popup ada di `_open_credits()`. |
+| Kredit | Tombol kecil `KREDIT` di kiri bawah. Isi popup ada di `SettingsPopup.open_credits()` (`scripts/settings_popup.gd`), sama dengan tombol Kredit di popup Pengaturan. |
 
 Catatan:
 
@@ -53,10 +53,48 @@ Catatan:
   tombol ditulis langsung di atas papan memakai Hey Comic.
 - Jendela menu **1350 x 960** (area desain **640 x 455**). Saat masuk gameplay,
   jendela kembali ke **1440 x 810**.
-- **SETTING** membuka popup musik/efek suara. **EXIT** menutup game.
-- Popup pengaturan adalah komponen bersama `scenes/settings_popup.tscn`
-  (`scripts/settings_popup.gd`), dipakai juga oleh tombol Setting di peta.
-  Ubah tampilannya di situ saja, maka menu utama dan peta ikut berubah.
+- **SETTING** membuka popup Pengaturan (lihat di bawah). **EXIT** menutup game.
+
+### Popup Pengaturan (`scenes/settings_popup.tscn`, `scripts/settings_popup.gd`)
+
+Satu komponen untuk menu utama (SETTING), peta (`TopBar/SettingButton`), dan tombol
+**Pengaturan** di menu Jeda explore + semua mini-game. Ubah di sini saja. Acuan:
+`docs/mockups/settings.png`.
+
+Dua versi, dipilih lewat `SettingsPopup.open(parent, style)`:
+- **Lengkap** (`Style.LENGKAP`, hanya menu utama, `main_menu.gd`): papan gantung dengan dahan
+  dan semak; dahan ditambatkan ke tepi kiri layar (tepi kiri mockup di x = 0) supaya ujung
+  potongannya di luar layar; tingginya ikut papan seperti di mockup; peredupan 35%.
+- **Ringkas** (`Style.RINGKAS`, bawaan: peta, explore, mini-game): tanpa dahan dan semak; papan
+  kayu kecil "Pengaturan" di tengah tepi atas papan (kotak `Button` "normal" dari theme, sama
+  dengan banner nama biome); peredupan 55%.
+- Di kedua versi, bagian papan yang padat (`BOARD_VISIBLE`, tanpa bayangan semi-transparan di
+  kanan-bawah PNG) tepat di tengah area yang terlihat (ukuran popup = parent), dihitung ulang
+  saat ukurannya berubah (`_layout()`).
+
+| Yang ingin diubah | Caranya |
+| --- | --- |
+| Papan nama, papan isi, tombol X | Timpa `assets/ui/settings/settings_sign.png`, `settings_board.png`, `btn_close.png` (nama sama). Kalau komposisi gambarnya berubah, perbarui `SIGN_RECT`, `SIGN_FACE`, `BOARD_RECT`, `CLOSE_RECT`. Import memakai mipmap karena gambar diperkecil. |
+| Posisi isi | Konstanta `*_RECT` dalam **piksel mockup** (2880x2048), diubah oleh `screen_rect()` (skala 360/2048) ke koordinat "Frame"; `_layout()` menggeser Frame supaya `BOARD_VISIBLE` di tengah. X, ikon, slider, tombol, dan papan judul ikut papan. Papan gantung: x dari tepi kiri layar, y ikut papan (dijepit `SIGN_TOP_MARGIN` dari atas di layar pendek). |
+| Tulisan "Pengaturan" | Lengkap: `TITLE_TEXT`, `TITLE_FONT_SIZE` (17), `TITLE_COLOR` di muka papan gantung. Ringkas: papan kecil `PLANK_HEIGHT` (32), `PLANK_FONT_SIZE` (18), `PLANK_PAD_X`, `PLANK_CENTER_Y` (pusat papan 4 px di bawah tepi atas papan isi, tidak menutupi kertas). Font judul (Hey Comic) lewat `TitleLabel`. |
+| Ikon musik / efek | `SOUND_ICONS`: `assets/ui/buttons/btn_sound.png` / `btn_speaker.png`; versi bisu `btn_mute_music.png` / `btn_mute_sound.png` tampil saat volume 0. Klik ikon = bisu, klik lagi = kembali ke volume terakhir. |
+| Slider | `scripts/volume_slider.gd` (`VolumeSlider`) dari aset Figma `assets/ui/settings/slider_track.png` (800x200, bingkai putih 14, lubang radius 55) dan `slider_fill.png` (730x136, radius 40), keduanya `NinePatchRect` (margin kiri/kanan = radius `TRACK_RADIUS` 70 / `FILL_RADIUS` 40, atas/bawah 0). Isi berjarak `FILL_INSET` 32 px aset (bilangan bulat) dari tepi luar jalur di keempat sisi; panjang isi = 80 + sisa x nilai; 0 = isi disembunyikan. Bayangan = salinan jalur diwarnai #b2b0af, geser `SHADOW_OFFSET_PX` (6, 9) px aset. Ketiganya di dalam Node2D "Art" yang membawa skala (posisi bulat dalam px aset, jadi tidak dibulatkan snap Control); tekstur diberi pinggiran transparan `EDGE_PAD` dan bagian tengah isi diperkecil ke `FILL_CENTER_PX` saat dimuat (`padded_texture()`), supaya tepi halus dan tebal coklat sama. Ganti aset: timpa PNG dengan nama sama; bila ukuran/radius berubah, perbarui konstanta itu. 0-100 langkah 10; klik, ketuk, atau tarik (memilih langkah yang ujung isinya terdekat); panah kiri/kanan setelah diklik. Slider Efek memutar `ui_click` sebagai contoh volume. |
+| Tombol Kredit / Cara Main | Bingkai digambar `SettingsPopup.draw_frame_box` (konstanta `BOX_*`), warna `BUTTON_*`, font judul 15 px. Isi Kredit: `SettingsPopup.open_credits()`. Isi Cara Main: `HOWTO_KEYBOARD` / `HOWTO_TOUCH`; versi sentuh dipakai bila input terakhir sentuhan (`SpeechBubble.touch_mode`). Kalau kontrol game berubah, perbarui teksnya. |
+| Cara menutup | Tombol X (area klik 40 px), Esc / P, atau klik di luar papan (papan gantung dan papan judul dihitung bagian popup). Popup memancarkan sinyal `closed`. Popup Kredit / Cara Main ditutup lebih dulu dengan cara yang sama. |
+| Peredupan | `DIM_LENGKAP` (hitam 35%, menu utama) dan `DIM_RINGKAS` (hitam 55%, supaya HUD di belakang tidak mengganggu). Latar buram di mockup sengaja tidak dipakai. |
+
+- Volume tersimpan di save (`settings`: `music_volume`, `sfx_volume`, `music_last`,
+  `sfx_last`) lewat `AudioManager.set_volume()` / `toggle_mute()`. Save lama
+  (nyala/mati) otomatis jadi 100/0.
+- Dari menu Jeda: game tetap jeda; menu Jeda disembunyikan selama popup terbuka dan tampil
+  lagi saat ditutup (`_open_settings()` di `explore.gd` dan `minigame_base.gd`).
+- Tes: `<godot> --path . res://tools/screenshot_settings.tscn` (`pengaturan: masalah: 0`).
+  Termasuk cek kedua versi (ujung dahan di luar layar, papan judul di tengah, peredupan), jarak
+  papan ke keempat tepi layar diukur dari piksel (`settings_<tempat>_tengah.png`, peredupan
+  sementara magenta lalu hijau), dan slider di 10/50/100 (`settings_peta_slider_*.png` +
+  `_zoom.png`: tebal coklat atas/bawah/kiri/kanan dan diagonal di sudut sama, tanpa celah).
+  Volume tersimpan: jalankan sekali dengan `-- --simpan`, lalu sekali lagi dengan `-- --cek`
+  (proses baru); `--cek` mengembalikan save seperti semula.
 
 ## 3. Peta (`scenes/map.tscn`)
 
@@ -432,7 +470,7 @@ pendek `.wav`. Nama file huruf kecil + garis bawah.
 | | `<biome>_<objek>` (key `"voice"` di `biome_data.gd`) | popup info objek: otomatis sekali per sesi, lalu lewat ikon suara |
 | | `<biome>_gerbang`, `<biome>_briefing` | popup gerbang, layar briefing |
 | `assets/audio/sfx/` | `ui_click` | semua tombol (otomatis) |
-| | `ui_popup`, `ui_modal`, `ui_toggle` | menu Jeda; konfirmasi + Setting; toggle suara |
+| | `ui_popup`, `ui_modal`, `ui_toggle` | menu Jeda; konfirmasi + popup Pengaturan; ikon bisu di Pengaturan |
 | | `jump`, `pickup` | lompat; koin mini-game |
 | | `card_equip`, `card_unequip` | pasang / lepas kartu (toko, popup kartu di briefing explore). File `.mp3` dari tim audio (nama asli di `assets/audio/CREDITS.txt`) |
 | | `buy`, `buy_fail` | beli berhasil / gagal (koin kurang, batas penuh). Cadangan: `pickup` / `quiz_wrong` |
@@ -455,9 +493,11 @@ pendek `.wav`. Nama file huruf kecil + garis bawah.
   Kalau file musik diganti, perbarui angka di `MUSIC_LOOP_START`.
 - Musik per scene diatur di `SCENE_MUSIC` (audio_manager.gd). Menu utama, intro,
   peta, dan toko belum punya musik (menunggu `bgm_menu`, `bgm_map`).
-- Bus: **Music**, **SFX**, **Voice** (`default_bus_layout.tres`, volume bisa
-  diatur di tab Audio editor). Toggle Musik membisukan Music; toggle Efek Suara
-  membisukan SFX dan Voice. Tersimpan di save.
+- Bus: **Music**, **SFX**, **Voice** (`default_bus_layout.tres`). Slider Musik di popup
+  Pengaturan mengatur Music; slider Efek Suara mengatur SFX dan Voice. Volume 0-100
+  diubah ke dB dengan kurva kuadrat (`AudioManager.volume_to_db`: 50% = -12 dB,
+  10% = -40 dB, 0 = bisu). Ducking voice over ditambahkan di atas volume slider.
+  Tersimpan di save.
 - SFX yang filenya belum ada bisa diberi cadangan di `SFX_FALLBACKS` (audio_manager.gd);
   `""` = diam tanpa warning. File asli otomatis dipakai begitu ditaruh di `assets/audio/sfx/`.
 - Bunyi klik tombol tertentu: `tombol.set_meta(&"sfx", &"pickup")`; `&""` = tanpa bunyi.
