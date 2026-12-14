@@ -1121,7 +1121,7 @@ texture = ExtResource("15_harimau")
 [node name="Sign" type="Sprite2D" parent="Placeholders/Props/Hujan/Harimau"]
 texture_filter = 4
 position = Vector2(-100.0, -39.0)
-scale = Vector2(0.2, 0.2)
+scale = Vector2(0.1, 0.1)
 texture = ExtResource("11_sign_harimau")
 
 [node name="Rafflesia" type="Node2D" parent="Placeholders/Props/Hujan"]

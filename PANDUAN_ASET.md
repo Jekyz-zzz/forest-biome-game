@@ -160,6 +160,10 @@ Catatan:
 
 - Objek dialog (3 per biome) dibuat dari data di `scripts/biome_data.gd`; posisi
   x-nya diatur lewat `GameState`/`biome_data` dan area dialog.
+- Papan penanda tiap objek = Sprite2D `Props/<Biome>/<Objek>/Sign` (gambar
+  `assets/sprites/signs/penanda_*.png`). Lebar tampil ~80 px desain: skala 0.2 untuk
+  gambar ~400 px (penanda_2/3/4/6), 0.1 untuk gambar ~800 px (penanda_1 versi baru).
+  Bila export penanda berubah ukuran, sesuaikan `scale` node `Sign` (tutup Godot dulu).
 - Ikon tanda tanya di atas objek memakai `assets/ui/icons/question_mark.png`
   (diganti lewat `QUESTION_MARK_PATH` di `scripts/explore.gd`). Ukurannya
   diatur oleh `QUESTION_MARK_SIZE`; jika file tidak ada, dipakai lingkaran + "?"
@@ -284,7 +288,7 @@ mini-game (`results.gd`). Dibangun lewat kode (tidak ada node baru di `.tscn`), 
 | `result_banner_menang.png` / `result_banner_kalah.png` | banner VICTORY / DEFEAT |
 | `result_board.png` | papan kayu; bintang + baris nilai (+ catatan kecil) ditulis di area kertas |
 | `stars_0.png` … `stars_3.png` | rating 0-3 bintang |
-| `btn_retry.png`, `btn_home.png`, `btn_next.png` | ulangi, ke peta, lanjut |
+| `btn_retry.png`, `btn_home.png`, `btn_next.png` | ulangi, ke peta, lanjut (gambar mengisi penuh kanvas, termasuk bingkai putih) |
 
 **Kuis:** baris SKOR/TERBAIK. Bintang dari 5 soal: 0-1 benar = 0, 2-3 = 1, 4 = 2, 5 = 3
 (`STAR_THRESHOLDS` 40/80/100% di `quiz.gd`). **0 bintang = kalah**: banner DEFEAT, tombol Lanjut
@@ -299,7 +303,8 @@ berhenti + jingle kalah. Tombol: ulangi (main ulang mini-game), rumah (peta), la
 saat gagal. Koin dan status "saved" tetap hanya saat menang (`minigame_base._finish`).
 
 - Gambar harus **PNG transparan** (latar di luar tombol/papan tidak boleh putih).
-- `stars_1.png` saat ini **sementara**, dibuat dari stars_0 + stars_3 (tengah emas). Timpa dengan versi final.
+- Ukuran tombol (`BUTTON_SIZE_PX` / `HOME_BUTTON_SIZE_PX`) = ukuran luar gambar, termasuk bingkai putih.
+  Bila export tombol berubah ukuran kanvas, sesuaikan angka itu supaya ukuran di layar tetap.
 - Tata letak mengikuti desain `docs/mockups/kalo_menang.png` / `kalo_kalah.png`. Papan memakai
   proporsi asli `result_board.png` (tidak diregangkan); banner sedikit menimpa tepi atas papan.
   Bintang menumpang di tepi atas kertas, label rata kiri (Hey Comic, `TitleLabel`) dan angka rata
