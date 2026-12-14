@@ -246,35 +246,13 @@ func _on_exit() -> void:
 ## Popup pengaturan memakai komponen bersama (scenes/settings_popup.tscn),
 ## sama dengan tombol Setting di peta.
 func _open_settings() -> SettingsPopup:
-	return SettingsPopup.open(self)
+	return SettingsPopup.open(self, SettingsPopup.Style.LENGKAP)
 
 
-func _open_credits() -> void:
-	var dim := UI.dim()
-	add_child(dim)
-	var box := UI.panel_box(Vector2(420, 0))
-	UI.center_control(box)
-	add_child(box)
-
-	var v := UI.vbox(10)
-	box.add_child(v)
-	v.add_child(_popup_title("KREDIT"))
-	v.add_child(UI.label(
-		"Rimbana - game edukasi hutan nusantara.",
-		14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 360
-	))
-	v.add_child(UI.label(
-		"Dibuat dengan Godot 4.",
-		14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER
-	))
-	v.add_child(UI.label(
-		"Font: Hey Comic (Khurasan) dan ZT Nature (Zelowtype).",
-		12, Color(0.85, 0.9, 0.82, 0.8), HORIZONTAL_ALIGNMENT_CENTER
-	))
-
-	var close := UI.button("Tutup", 16)
-	close.pressed.connect(_close_popup.bind(dim, box))
-	v.add_child(close)
+## Popup KREDIT bersama (sama dengan tombol Kredit di popup Pengaturan);
+## teksnya ada di SettingsPopup.open_credits().
+func _open_credits() -> Control:
+	return SettingsPopup.open_credits(self)
 
 
 func _popup_title(text: String) -> Label:
