@@ -12,6 +12,26 @@ const PANEL_BG := Color(0.07, 0.14, 0.09, 0.94)
 const PANEL_BORDER := Color("4e7a3a")
 
 
+# ------------------------------------------------------------------ font --
+
+## Semua font game diatur di SATU tempat: assets/ui_theme.tres.
+##   - font default (teks kecil/panjang, HUD, toast): ZT Nature Medium
+##   - Button dan TitleLabel (judul, banner, label tombol pendek):
+##     assets/fonts/font_judul.tres = Hey Comic + cadangan ZT Nature Black
+##     untuk karakter yang tidak ada di Hey Comic (mis. 0 dan :)
+##   - ButtonLong (tombol berteks panjang, mis. pilihan kuis): ZT Nature Medium
+##   - BoldLabel (penekanan, angka papan hasil): ZT Nature Black
+## Pakai theme_type_variation bila bisa. Fungsi di bawah untuk kasus yang
+## butuh objek Font langsung; jangan menulis path font di script lain.
+const THEME_PATH := "res://assets/ui_theme.tres"
+
+
+## Font tebal untuk penekanan (dibaca dari variasi theme "BoldLabel").
+static func bold_font() -> Font:
+	var theme := load(THEME_PATH) as Theme
+	return theme.get_font(&"font", &"BoldLabel") if theme != null else null
+
+
 static func label(
 	text: String,
 	font_size: int,
@@ -32,13 +52,13 @@ static func label(
 
 static func title(text: String, font_size: int, color: Color = CREAM) -> Label:
 	var l := label(text, font_size, color, HORIZONTAL_ALIGNMENT_CENTER)
-	l.theme_type_variation = &"TitleLabel"  # font MagicSound, lihat ui_theme.tres
+	l.theme_type_variation = &"TitleLabel"  # font judul (Hey Comic), lihat ui_theme.tres
 	l.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.06, 0.9))
 	l.add_theme_constant_override("outline_size", 8)
 	return l
 
 
-## Tampilan tombol (warna, papan kayu, font MagicSound) diatur di
+## Tampilan tombol (warna, papan kayu, font Hey Comic) diatur di
 ## assets/ui_theme.tres. Di sini hanya ukuran font + efek hover membesar.
 static func style_button(b: Button, font_size := 16) -> Button:
 	b.add_theme_font_size_override("font_size", font_size)
