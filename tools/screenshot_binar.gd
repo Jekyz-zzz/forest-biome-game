@@ -15,6 +15,11 @@ extends Node
 ##             kapan harimau menangkap bila Binar tidak pernah melompat, dengan
 ##             badan baru vs badan lama (1.0). Runner sendiri tidak diubah;
 ##             _finish() diganti probe supaya save tidak tersentuh.
+##             Tanah bergulir (GroundScroll, selama bot 30 dtk penuh): tiap frame
+##             geseran tanah = geseran rintangan = _speed * delta, tidak pernah
+##             mundur, selalu menutup lebar layar; tiap RUNNER_SEAM_EVERY dtk
+##             pita tanah difoto dan kolom di sambungan ulangan gambar tidak boleh
+##             beda dari tetangganya (garis tipis).
 ##   gapura  : Hutan Hujan dan Sabana, jalan dari awal ke gapura akhir level.
 ##             Dicek (ukuran dari alpha gambar): dasar gapura = tanah, atas
 ##             lubang cukup di atas kepala Binar, lubang lebih lebar dari badan,
@@ -321,10 +326,15 @@ func _run_runner(mode: String, old_size: bool, shots: bool, old_jump := false) -
 	var shot_times := [4.0, 12.0] if shots else []
 	var t_apex: float = absf(mg.jump_velocity) / 980.0
 	var tiger_shot := false
+	var gcheck: Variant = {} if mode == "bot" and not old_size and not old_jump else null
+	if gcheck != null:
+		_ground_check_start(mg, gcheck)
 	while mg.probe_result == null:
 		await get_tree().physics_frame
 		if mg._elapsed > 31.5:
 			break
+		if gcheck != null:
+			await _ground_check_frame(mg, gcheck)
 		if mode == "bot" and p.is_on_floor():
 			for ob in mg._obstacles:
 				var dx: float = ob.position.x - p.position.x
@@ -339,6 +349,8 @@ func _run_runner(mode: String, old_size: bool, shots: bool, old_jump := false) -
 			await _shot("runner_%s_harimau" % label)
 	var res: Dictionary = mg.probe_result if mg.probe_result != null else {"won": false, "hits": -1, "time": -1.0}
 	print("[binar] runner %s: %s" % [label, res])
+	if gcheck != null:
+		_ground_check_report(gcheck)
 	mg.queue_free()
 	await _wait(0.3)
 	return res
@@ -355,6 +367,143 @@ func _check_runner() -> void:
 	var still_new := await _run_runner("diam", false, true)
 	var still_old := await _run_runner("diam", true, false)
 	print("[binar] runner pembanding: bot lama %s | tanpa lompat baru %s vs lama %s" % [bot_old, still_new, still_old])
+
+
+# ------------------------------------------------------- tanah runner --
+
+## Foto pita tanah tiap sekian detik selama bot berjalan.
+const RUNNER_SEAM_EVERY := 2.5
+## Pita tanah (px desain) di bawah rumput; tidak tertutup Binar/rintangan/harimau.
+const RUNNER_SOIL_BAND := Vector2(334, 358)
+## Beda warna kolom sambungan vs rata-rata tetangga (jumlah kanal) maksimal.
+const RUNNER_SEAM_MAX := 0.04
+## Toleransi beda geseran tanah vs rintangan per frame (px).
+const RUNNER_SYNC_TOL := 0.001
+
+
+func _ground_check_start(mg: Node, st: Dictionary) -> void:
+	var node: Node2D = mg._ground_scroll_node
+	st["frames"] = 0
+	st["sync_bad"] = 0
+	st["sync_max"] = 0.0
+	st["backward"] = 0
+	st["cover_bad"] = 0
+	st["obstacle_frames"] = 0
+	st["seam_shots"] = 0
+	st["seam_max"] = 0.0
+	st["col_max"] = 0.0
+	st["next_shot"] = RUNNER_SEAM_EVERY
+	if node == null:
+		_fail("runner: tanah bergulir (GroundScroll) tidak ada")
+		st["missing"] = true
+		return
+	var ground_old := mg.get_node_or_null("Placeholders/Ground") as CanvasItem
+	if ground_old != null and ground_old.visible:
+		_fail("runner: tanah lama Placeholders/Ground masih tampil")
+	var tile := node.get_node("Tile") as TextureRect
+	print("[binar] tanah runner: %s, skala %.6f, node y %.3f (ground_top %.1f), ulangan %.3f px, lebar %.1f px, urutan di Placeholders %d" % [
+		tile.texture.resource_path, node.scale.x, node.position.y, mg.ground_top, mg._ground_period,
+		tile.size.x * node.scale.x, node.get_index()])
+	st["prev"] = _ground_sample(mg)
+
+
+func _ground_sample(mg: Node) -> Dictionary:
+	var obs := {}
+	for ob in mg._obstacles:
+		if is_instance_valid(ob):
+			obs[ob.get_instance_id()] = ob.position.x
+	return {"scroll": mg._ground_scroll, "x": mg._ground_scroll_node.position.x, "obs": obs}
+
+
+func _ground_check_frame(mg: Node, st: Dictionary) -> void:
+	if st.has("missing"):
+		return
+	var node: Node2D = mg._ground_scroll_node
+	var period: float = mg._ground_period
+	var cur := _ground_sample(mg)
+	var prev: Dictionary = st["prev"]
+	st["prev"] = cur
+	st["frames"] += 1
+	var d_scroll: float = cur["scroll"] - prev["scroll"]
+	var dx: float = cur["x"] - prev["x"]
+	if dx > period / 2.0:
+		dx -= period  # bungkus satu ulangan
+	if d_scroll < 0.0 or dx > RUNNER_SYNC_TOL:
+		st["backward"] += 1
+	var err := absf(dx + d_scroll)
+	var had_obs := false
+	for id in cur["obs"]:
+		if prev["obs"].has(id):
+			had_obs = true
+			var ob_dx: float = cur["obs"][id] - prev["obs"][id]
+			err = maxf(err, absf(ob_dx - dx))
+	if had_obs:
+		st["obstacle_frames"] += 1
+	st["sync_max"] = maxf(st["sync_max"], err)
+	if err > RUNNER_SYNC_TOL:
+		st["sync_bad"] += 1
+	var tile := node.get_node("Tile") as TextureRect
+	if node.position.x > 0.0 or node.position.x + tile.size.x * node.scale.x < 640.0:
+		st["cover_bad"] += 1
+	if mg._elapsed >= st["next_shot"]:
+		st["next_shot"] += RUNNER_SEAM_EVERY
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		_seam_measure(img, mg, st)
+		st["prev"] = _ground_sample(mg)
+
+
+## Rata-rata warna tiap kolom di pita tanah; kolom sambungan ulangan gambar
+## (x = node.x + k * ulangan) dibandingkan dengan rata-rata dua tetangganya.
+func _seam_measure(img: Image, mg: Node, st: Dictionary) -> void:
+	img.convert(Image.FORMAT_RGBA8)
+	var k := img.get_width() / 640.0
+	var y0 := int(RUNNER_SOIL_BAND.x * k)
+	var y1 := int(RUNNER_SOIL_BAND.y * k)
+	var cols: Array[Color] = []
+	for x in img.get_width():
+		var c := Color(0, 0, 0, 0)
+		for y in range(y0, y1):
+			c += img.get_pixel(x, y)
+		cols.append(c / float(y1 - y0))
+	var anomaly := func(x: int) -> float:
+		if x <= 0 or x >= cols.size() - 1:
+			return 0.0
+		var m: Color = (cols[x - 1] + cols[x + 1]) / 2.0
+		return absf(cols[x].r - m.r) + absf(cols[x].g - m.g) + absf(cols[x].b - m.b)
+	var col_max := 0.0
+	for x in range(1, cols.size() - 1):
+		col_max = maxf(col_max, anomaly.call(x))
+	var seam_max := 0.0
+	var node_x: float = mg._ground_scroll_node.position.x
+	var period: float = mg._ground_period
+	var sx := node_x
+	while sx < 640.0:
+		if sx >= 0.0:
+			var px := int(round(sx * k))
+			for x in range(px - 1, px + 2):
+				seam_max = maxf(seam_max, anomaly.call(x))
+		sx += period
+	st["seam_shots"] += 1
+	st["seam_max"] = maxf(st["seam_max"], seam_max)
+	st["col_max"] = maxf(st["col_max"], col_max)
+	if seam_max > RUNNER_SEAM_MAX:
+		_fail("runner: garis di sambungan tanah, dtk %.1f, beda %.3f" % [mg._elapsed, seam_max])
+
+
+func _ground_check_report(st: Dictionary) -> void:
+	if st.has("missing"):
+		return
+	print("[binar] tanah runner: %d frame (%d dengan rintangan), beda geseran tanah vs rintangan maks %.6f px, frame tidak sinkron %d, mundur %d, tidak menutup layar %d" % [
+		st["frames"], st["obstacle_frames"], st["sync_max"], st["sync_bad"], st["backward"], st["cover_bad"]])
+	print("[binar] tanah runner: %d foto pita tanah, beda kolom sambungan maks %.4f (batas %.2f), beda kolom mana pun maks %.4f" % [
+		st["seam_shots"], st["seam_max"], RUNNER_SEAM_MAX, st["col_max"]])
+	if st["frames"] < 1000 or st["obstacle_frames"] < 500:
+		_fail("runner: cek tanah terlalu sedikit frame (%d / %d)" % [st["frames"], st["obstacle_frames"]])
+	if st["sync_bad"] > 0 or st["backward"] > 0 or st["cover_bad"] > 0:
+		_fail("runner: tanah tidak sinkron/mundur/bolong (%d/%d/%d)" % [st["sync_bad"], st["backward"], st["cover_bad"]])
+	if st["seam_shots"] < 10:
+		_fail("runner: foto pita tanah hanya %d" % st["seam_shots"])
 
 
 # ------------------------------------------------------------------ gapura --

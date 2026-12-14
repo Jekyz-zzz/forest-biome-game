@@ -69,6 +69,9 @@ func _ready() -> void:
 	if not resized.is_connected(_layout_content):
 		resized.connect(_layout_content)
 	if not Engine.is_editor_hint():
+		# Bayangan ikon keluar sedikit dari kotak tombol; tanpa ini terpotong.
+		# Area klik tetap kotak tombol (clip hanya memengaruhi gambar).
+		clip_contents = false
 		mouse_entered.connect(_on_hover_changed.bind(true))
 		mouse_exited.connect(_on_hover_changed.bind(false))
 		button_down.connect(_on_button_down)
@@ -184,6 +187,163 @@ func _layout_content() -> void:
 	content.offset_right = 0.0
 	content.offset_top = bottom
 	content.offset_bottom = bottom + h
+	_layout_shadow(art_rect, bottom)
+
+
+# ------------------------------------------------------- bayangan ikon zona --
+
+## Bayangan lembut supaya ikon (tanpa bingkai putih) terpisah dari tanah peta:
+## siluet gambar yang diburamkan dan digeser ke bawah (node ArtShadow) plus
+## elips bayangan tanah di bawah dasar gambar (node GroundShadow). Keduanya
+## dibuat lewat kode di belakang Art, hanya saat game berjalan (tidak tersimpan
+## di scene). Ukuran dalam px desain 640x360.
+const SHADOW_SHADER := preload("res://assets/shaders/zone_shadow.gdshader")
+const FADE_SHADER := preload("res://assets/shaders/fade_bottom.gdshader")
+const SHADOW_COLOR := Color(0.18, 0.11, 0.04, 0.55)
+const SHADOW_OFFSET := Vector2(0.8, 2.0)
+const SHADOW_BLUR := 2.5
+## Ruang ekstra di sekeliling gambar untuk bayangan (>= geser + buram).
+const SHADOW_MARGIN := 6.0
+const GROUND_SHADOW_COLOR := Color(0.16, 0.10, 0.03, 0.45)
+const GROUND_SHADOW_HEIGHT := 9.0
+## Lebar elips = pecahan lebar isi gambar (bagian tidak transparan).
+const GROUND_SHADOW_WIDTH := 0.85
+## Gambar yang isinya menyentuh tepi bawah kanvas (rumput terpotong lurus)
+## dipudarkan sebanyak pecahan tinggi ini, bayangannya ikut.
+const BOTTOM_FADE := 0.08
+
+## Kotak isi gambar (alpha) per file, cadangan bila gambar tidak bisa dibaca
+## dari GPU (get_image() di export web/HP tidak dijamin). Diukur dari PNG-nya;
+## tools/screenshot_map.gd memastikan angka ini sama dengan gambar sebenarnya,
+## jadi perbarui di sini bila gambar zona diganti.
+const ART_USED_RECTS := {
+	"zone_hujan.png": Rect2i(22, 13, 406, 407),
+	"zone_sabana.png": Rect2i(0, 99, 541, 417),
+	"zone_mangrove_locked.png": Rect2i(34, 26, 456, 415),
+}
+
+## Path tekstur -> Rect2i isi gambar, dihitung sekali.
+static var _used_cache := {}
+
+
+## Kotak isi gambar (bagian tidak transparan) dalam piksel sumber: dibaca dari
+## gambarnya, lalu ART_USED_RECTS, lalu seluruh kanvas (tanpa pudar).
+static func _art_used_rect(tex: Texture2D) -> Rect2i:
+	var key := tex.resource_path if tex.resource_path != "" else str(tex.get_instance_id())
+	if _used_cache.has(key):
+		return _used_cache[key]
+	var full := Rect2i(Vector2i.ZERO, Vector2i(tex.get_size()))
+	var used: Rect2i = ART_USED_RECTS.get(tex.resource_path.get_file(), full)
+	var img := tex.get_image()
+	if img != null and not img.is_empty() and img.get_size() == full.size:
+		if img.is_compressed():
+			img.decompress()
+		var r := img.get_used_rect()
+		if r.size.x > 0 and r.size.y > 0:
+			used = r
+	_used_cache[key] = used
+	return used
+
+
+func _layout_shadow(art_rect: TextureRect, art_bottom: float) -> void:
+	if Engine.is_editor_hint():
+		return
+	var shadow := get_node_or_null("ArtShadow") as TextureRect
+	var ground := get_node_or_null("GroundShadow") as TextureRect
+	var has_art := art_rect != null and art_rect.visible and art_rect.texture != null
+	if not has_art:
+		for n: CanvasItem in [shadow, ground]:
+			if n != null:
+				n.visible = false
+		return
+	var tex := art_rect.texture
+	var tex_size := tex.get_size()
+	var s := minf(art_rect.size.x / tex_size.x, art_rect.size.y / tex_size.y)
+	if s <= 0.0:
+		return
+	var drawn := Rect2(art_rect.position + (art_rect.size - tex_size * s) / 2.0, tex_size * s)
+	var used := _art_used_rect(tex)
+	var fade := BOTTOM_FADE if used.end.y >= int(tex_size.y) else 0.0
+
+	var fade_mat := art_rect.material as ShaderMaterial
+	if fade_mat == null or fade_mat.shader != FADE_SHADER:
+		fade_mat = ShaderMaterial.new()
+		fade_mat.shader = FADE_SHADER
+		art_rect.material = fade_mat
+	fade_mat.set_shader_parameter("bottom_fade", fade)
+
+	if shadow == null:
+		shadow = TextureRect.new()
+		shadow.name = "ArtShadow"
+		shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shadow.stretch_mode = TextureRect.STRETCH_SCALE
+		shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		var mat := ShaderMaterial.new()
+		mat.shader = SHADOW_SHADER
+		shadow.material = mat
+		add_child(shadow)
+	if ground == null:
+		ground = TextureRect.new()
+		ground.name = "GroundShadow"
+		ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ground.stretch_mode = TextureRect.STRETCH_SCALE
+		ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ground.texture = _ground_shadow_texture()
+		add_child(ground)
+	# Urutan gambar: elips tanah, bayangan siluet, lalu Placeholder (tersembunyi
+	# bila ada gambar) dan Art di atasnya. Dipindah ke depan daftar anak supaya
+	# urutannya sama walau layout dihitung berulang.
+	move_child(shadow, 0)
+	move_child(ground, 0)
+
+	# Kotak bayangan = gambar + SHADOW_MARGIN di tiap sisi, kecuali bawahnya
+	# berhenti di atas judul/status (art_bottom) supaya tidak menimpa teks.
+	var margin := Vector2(SHADOW_MARGIN, SHADOW_MARGIN)
+	var margin_end := Vector2(SHADOW_MARGIN, clampf(art_bottom - drawn.end.y, 0.0, SHADOW_MARGIN))
+	shadow.texture = tex
+	shadow.visible = true
+	shadow.position = drawn.position - margin
+	shadow.size = drawn.size + margin + margin_end
+	var sm := shadow.material as ShaderMaterial
+	sm.set_shader_parameter("pad_start", margin / drawn.size)
+	sm.set_shader_parameter("pad_end", margin_end / drawn.size)
+	sm.set_shader_parameter("offset", SHADOW_OFFSET / drawn.size)
+	sm.set_shader_parameter("radius", Vector2(SHADOW_BLUR, SHADOW_BLUR) / drawn.size)
+	sm.set_shader_parameter("tint", SHADOW_COLOR)
+	sm.set_shader_parameter("bottom_fade", fade)
+
+	# Elips di dasar isi gambar, tidak turun melewati judul/status
+	# (art_bottom = atas Content).
+	var base_y := drawn.position.y + used.end.y * s
+	var w := used.size.x * s * GROUND_SHADOW_WIDTH
+	var cx := drawn.position.x + (used.position.x + used.size.x * 0.5) * s
+	var top := base_y - GROUND_SHADOW_HEIGHT * 0.55
+	var bottom_limit := minf(top + GROUND_SHADOW_HEIGHT, art_bottom)
+	ground.visible = true
+	ground.position = Vector2(cx - w / 2.0, top)
+	ground.size = Vector2(w, maxf(bottom_limit - top, 0.0))
+
+
+static var _ground_tex: GradientTexture2D
+
+
+## Elips lembut: gradasi radial (tanpa shader), meregang mengikuti kotaknya.
+static func _ground_shadow_texture() -> GradientTexture2D:
+	if _ground_tex != null:
+		return _ground_tex
+	var g := Gradient.new()
+	g.set_color(0, GROUND_SHADOW_COLOR)
+	g.set_color(1, Color(GROUND_SHADOW_COLOR, 0.0))
+	g.add_point(0.35, GROUND_SHADOW_COLOR)
+	_ground_tex = GradientTexture2D.new()
+	_ground_tex.gradient = g
+	_ground_tex.fill = GradientTexture2D.FILL_RADIAL
+	_ground_tex.fill_from = Vector2(0.5, 0.5)
+	_ground_tex.fill_to = Vector2(1.0, 0.5)
+	_ground_tex.width = 64
+	_ground_tex.height = 64
+	return _ground_tex
 
 
 # ------------------------------------------------------------ animasi tombol --
