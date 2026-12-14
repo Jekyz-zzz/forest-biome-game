@@ -140,6 +140,10 @@ content_margin_top = 4.0
 content_margin_right = 4.0
 content_margin_bottom = 4.0
 
+[sub_resource type="FontVariation" id="FontVariation_zone_title"]
+base_font = ExtResource("1_judul")
+variation_embolden = 0.6
+
 [resource]
 default_font = ExtResource("2_teks")
 default_font_size = 16
@@ -183,3 +187,5 @@ CheckBox/styles/normal = SubResource("StyleBoxEmpty_check")
 CheckBox/styles/pressed = SubResource("StyleBoxEmpty_check")
 TitleLabel/base_type = &"Label"
 TitleLabel/fonts/font = ExtResource("1_judul")
+ZoneTitleLabel/base_type = &"Label"
+ZoneTitleLabel/fonts/font = SubResource("FontVariation_zone_title")

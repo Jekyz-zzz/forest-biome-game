@@ -31,9 +31,11 @@ func _ready() -> void:
 	if _want("menu"):
 		await _shot_main_menu()
 		GameState.apply_game_window()
+		await _shot_menu_to_intro()
 	if _want("intro"):
 		await _shot_simple("res://scenes/intro.tscn", "intro", 1.5)
 		await _shot_intro_slides()
+	if _want("intro") or _only.has("tunas"): await _shot_sprout()
 	if _want("map"): await _shot_map()
 	if _want("quiz"): await _shot_quiz()
 	if _want("shop"): await _shot_shop()
@@ -51,6 +53,12 @@ func _ready() -> void:
 	if _want("runner"): await _shot_runner()
 	if _want("fire"): await _shot_minigame("res://scenes/minigame_fire.tscn", "sabana", "fire")
 	if _want("trash"): await _shot_minigame("res://scenes/minigame_trash.tscn", "mangrove", "trash")
+
+	# Ringkasan cek menu utama 16:9, tombol peta, ikon Ulangi, menu Jeda,
+	# tombol Mulai, papan hasil, dan tunas intro (lihat _ui_fail).
+	for p in _ui_problems:
+		print("[screenshot_ui] MASALAH: ", p)
+	print("[screenshot_ui] rapikan ui: masalah layout: %d" % _ui_problems.size())
 
 	# Tunggu sfx terakhir (mis. ui_modal popup konfirmasi) selesai berbunyi,
 	# supaya tidak muncul peringatan "resources still in use" saat keluar.
@@ -127,6 +135,7 @@ func _shot_main_menu() -> void:
 	add_child(menu)
 	await _settle()
 	await _shot("main_menu")
+	_check_main_menu(menu)
 	# Hover pada papan SETTING (membesar dari tengah teks).
 	_hover(menu.get_node("Planks/SettingButton"))
 	await get_tree().create_timer(0.5).timeout
@@ -179,6 +188,7 @@ func _shot_map() -> void:
 	add_child(map)
 	await _settle()
 	await _shot("map")
+	await _check_map_main_menu(map)
 	_hover(map.get_node("TopBar/SettingButton"))
 	await get_tree().create_timer(0.4).timeout
 	await _shot("map_setting_hover")
@@ -220,6 +230,7 @@ func _shot_quiz() -> void:
 		q._correct = correct
 		q._show_score()
 		await get_tree().create_timer(1.2).timeout
+		_check_result_buttons(q, "quiz_score_%dbenar" % correct)
 		await _shot("quiz_score_%dbenar" % correct)
 	q.queue_free()
 	await get_tree().process_frame
@@ -773,14 +784,26 @@ func _tap_at(pos: Vector2) -> void:
 func _shot_results() -> void:
 	for stars in [1, 2, 3]:
 		GameState.last_run = {"stars": stars, "coins": 12, "biome": "hujan", "won": true}
-		await _shot_simple("res://scenes/results.tscn", "results_%d" % stars, 1.5)
+		await _shot_result_scene("results_%d" % stars)
 	GameState.last_run = {
 		"stars": 2, "coins": 24, "biome": "sabana", "won": true,
 		"bonus_note": "Bonus x2 dari kartu aktif!",
 	}
-	await _shot_simple("res://scenes/results.tscn", "results_bonus", 1.5)
+	await _shot_result_scene("results_bonus")
 	GameState.last_run = {"stars": 0, "coins": 0, "biome": "hujan", "won": false}
-	await _shot_simple("res://scenes/results.tscn", "results_kalah", 1.5)
+	await _shot_result_scene("results_kalah")
+
+
+## Layar hasil mini-game + cek jarak tombol papan (_check_result_buttons).
+func _shot_result_scene(shot_name: String) -> void:
+	var scene := (load("res://scenes/results.tscn") as PackedScene).instantiate()
+	add_child(scene)
+	await _settle()
+	await get_tree().create_timer(1.5).timeout
+	_check_result_buttons(scene, shot_name)
+	await _shot(shot_name)
+	scene.queue_free()
+	await get_tree().process_frame
 
 
 func _shot_intro_slides() -> void:
@@ -1273,6 +1296,8 @@ func _shot_explore() -> void:
 	print("[screenshot_ui] HUD explore: koin %s, banner %s, petunjuk y=%.0f" % [
 		ex._coin_label.get_parent().get_parent().get_global_rect(),
 		ex._name_banner.get_global_rect(), ex._hint_label.position.y])
+	# Ikon Ulangi dicek saat banner nama biome dan teks petunjuk masih tampil.
+	_check_retry_layout(ex, "explore")
 	await get_tree().create_timer(3.2).timeout
 	await _shot("explore_banner_hilang")
 	await _shot_pause_and_confirm(ex, "explore")
@@ -1283,6 +1308,7 @@ func _shot_explore() -> void:
 	ex._open_briefing()
 	await _settle()
 	await _shot("explore_briefing")
+	await _check_start_button(ex)
 	ex._open_card_picker()
 	await _settle()
 	await _shot("explore_card_picker")
@@ -1425,12 +1451,15 @@ func _shot_minigame(path: String, biome_id: String, shot_name: String) -> void:
 	await get_tree().process_frame
 
 
-## Menu jeda + konfirmasi "Menu Utama" dan "Keluar ke Peta" (popup sama).
+## Ikon Ulangi di HUD (konfirmasi, jeda, Batal, Esc), lalu menu jeda +
+## konfirmasi "Menu Utama" dan "Keluar ke Peta" (popup sama).
 ## Tombol Ya tidak ditekan, jadi scene tidak berpindah.
 func _shot_pause_and_confirm(scene: Node, prefix: String) -> void:
+	await _check_retry(scene, prefix)
 	scene._set_paused(true)
 	await _settle()
 	await _shot("%s_pause" % prefix)
+	_check_pause_menu(scene, prefix)
 	scene._confirm_leave(scene._leave_to_main_menu)
 	await _settle()
 	await _shot("%s_confirm_menu" % prefix)
@@ -1442,6 +1471,514 @@ func _shot_pause_and_confirm(scene: Node, prefix: String) -> void:
 	scene._confirm_popup.queue_free()
 	await _settle()
 	scene._set_paused(false)
+
+
+# ------------------------------------------------- cek rapikan UI (16:9 dst) --
+
+## Masalah dari cek di bawah; dicetak di akhir sebagai
+## "rapikan ui: masalah layout: N" (target 0).
+var _ui_problems: PackedStringArray = []
+
+const SCREEN := Rect2(0, 0, 640, 360)
+## Bagian penting yang sudah tergambar di main_menu_bg.png, dalam koordinat
+## gambar diskalakan selebar 640 (640x455), diukur dari piksel gambar.
+const MENU_BG_PARTS := {
+	"logo RIMBANA": Rect2(64, 103, 344, 108),
+	"papan petunjuk": Rect2(404, 160, 182, 219),
+	"Binar": Rect2(285, 246, 76, 124),
+}
+## Sisa minimum bagian penting ke tepi layar (px desain).
+const MENU_EDGE_MARGIN := 8.0
+## Tombol menu Jeda yang tersisa, berurutan (Ulangi pindah ke ikon HUD).
+const PAUSE_MENU_BUTTONS: Array[String] = ["Lanjutkan", "Pengaturan", "Keluar ke Peta", "Menu Utama"]
+## Paku di result_board.png (piksel gambar papan): tepi kanan paku kiri dan
+## tepi kiri paku kanan. Tombol harus di antara keduanya.
+const BOARD_NAIL_LEFT_END_PX := 164.0
+const BOARD_NAIL_RIGHT_START_PX := 1090.0
+
+
+func _ui_fail(where: String, msg: String) -> void:
+	_ui_problems.append("%s: %s" % [where, msg])
+
+
+## Menu utama 16:9: area desain 640x360, latar "cover" tanpa gepeng, logo /
+## papan / Binar utuh, teks papan di atas papan gambar, KREDIT utuh.
+func _check_main_menu(menu: Node) -> void:
+	var w := get_window()
+	if w.content_scale_size != Vector2i(640, 360):
+		_ui_fail("menu utama", "area desain %s, harusnya 640x360" % w.content_scale_size)
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		var ws := DisplayServer.window_get_size()
+		if absf(float(ws.x) / float(ws.y) - 16.0 / 9.0) > 0.01:
+			_ui_fail("menu utama", "jendela %s bukan 16:9" % ws)
+	var bg := menu.get_node("Background") as TextureRect
+	var r := bg.get_global_rect()
+	var tex := bg.texture.get_size()
+	if absf(r.size.x / r.size.y - tex.x / tex.y) > 0.002:
+		_ui_fail("menu utama", "latar gepeng (%s, gambar %s)" % [r.size, tex])
+	if not r.encloses(SCREEN):
+		_ui_fail("menu utama", "latar tidak menutupi layar (%s)" % r)
+	var k := r.size.x / 640.0
+	var parts := {}
+	for part in MENU_BG_PARTS:
+		var p: Rect2 = MENU_BG_PARTS[part]
+		var on_screen := Rect2(r.position + p.position * k, p.size * k)
+		parts[part] = on_screen
+		if not SCREEN.grow(-MENU_EDGE_MARGIN).encloses(on_screen):
+			_ui_fail("menu utama", "%s terpotong / terlalu mepet tepi (%s)" % [part, on_screen])
+		print("[screenshot_ui] menu utama: %s y %.1f-%.1f (sisa atas %.1f, bawah %.1f)" % [
+			part, on_screen.position.y, on_screen.end.y, on_screen.position.y, 360.0 - on_screen.end.y])
+	var planks: Rect2 = parts["papan petunjuk"]
+	var plank_boxes: Array[Rect2] = []
+	for n in ["PlayButton", "SettingButton", "ExitButton"]:
+		var b := menu.get_node("Planks/" + n) as Button
+		var box := _rotated_bounds(b)
+		plank_boxes.append(box)
+		if not SCREEN.encloses(box):
+			_ui_fail("menu utama", "%s keluar layar (%s)" % [n, box])
+		if not planks.has_point(box.get_center()):
+			_ui_fail("menu utama", "teks %s tidak di atas papan gambar (%s)" % [n, box])
+	var credits := menu.get_node("CreditsButton") as Button
+	var cr := credits.get_global_rect()
+	if not SCREEN.grow(-4).encloses(cr):
+		_ui_fail("menu utama", "KREDIT keluar layar (%s)" % cr)
+	for part in parts:
+		if cr.intersects(parts[part]):
+			_ui_fail("menu utama", "KREDIT menimpa %s" % part)
+	print("[screenshot_ui] menu utama: latar %s, papan %s, KREDIT %s" % [r, plank_boxes, cr])
+
+
+## Kotak pembatas tombol yang diputar (rotation + pivot), koordinat layar.
+func _rotated_bounds(c: Control) -> Rect2:
+	var t := c.get_global_transform()
+	var box := Rect2(t * Vector2.ZERO, Vector2.ZERO)
+	for p in [Vector2(c.size.x, 0), c.size, Vector2(0, c.size.y)]:
+		box = box.expand(t * p)
+	return box
+
+
+## Perpindahan menu utama -> intro. Tiruan GameState.change_scene() (scene uji
+## ini tidak bisa diganti): fade hitam setengah di atas menu, ganti ke intro,
+## fade setengah di atas intro, intro. Ukuran jendela dan area desain harus
+## sama di kedua layar (dulu menu 1350x960 / 640x455, intro 1440x810 / 640x360).
+func _shot_menu_to_intro() -> void:
+	var menu := (load("res://scenes/main_menu.tscn") as PackedScene).instantiate()
+	add_child(menu)
+	await _settle()
+	var win_menu := DisplayServer.window_get_size()
+	var area_menu := get_window().content_scale_size
+	await _shot("menu_ke_intro_1_menu")
+	var fade: ColorRect = GameState._fade_rect
+	var tip: Label = GameState._tip_label
+	tip.text = GameState.LOADING_TIPS[0]
+	fade.modulate.a = 0.5
+	tip.modulate.a = 0.5
+	await _settle()
+	await _shot("menu_ke_intro_2_pudar")
+	GameState.apply_game_window()  # sama dengan change_scene() untuk scene non-menu
+	menu.queue_free()
+	var intro := (load("res://scenes/intro.tscn") as PackedScene).instantiate()
+	add_child(intro)
+	intro._finished = true  # jangan pindah ke peta setelah slide
+	await _settle()
+	var win_intro := DisplayServer.window_get_size()
+	var area_intro := get_window().content_scale_size
+	await _shot("menu_ke_intro_3_pudar")
+	fade.modulate.a = 0.0
+	tip.modulate.a = 0.0
+	await get_tree().create_timer(1.0).timeout
+	await _shot("menu_ke_intro_4_intro")
+	print("[screenshot_ui] menu -> intro: jendela %s -> %s, area desain %s -> %s" % [
+		win_menu, win_intro, area_menu, area_intro])
+	if win_menu != win_intro or area_menu != area_intro:
+		_ui_fail("menu -> intro", "ukuran berubah (jendela %s -> %s, area %s -> %s)" % [
+			win_menu, win_intro, area_menu, area_intro])
+	intro.queue_free()
+	await get_tree().process_frame
+
+
+## Tunas intro (--only=tunas): 4 tahap gambar (bila file ada) lalu placeholder.
+## Dicek: semua tahap satu skala, dasar tanah tiap tahap tepat di titik node
+## Sprout (tidak bergeser saat berganti), tahap 4 muat di SPROUT_BOX, tahap
+## berganti tepat waktu (tahap terakhir utuh di akhir voice over slide 5),
+## placeholder tumbuh ke ukuran kotaknya. Frame: ui_<tag>_intro_tunas_*.png.
+func _shot_sprout() -> void:
+	await _shot_sprout_case(false)
+	await _shot_sprout_case(true)
+
+
+func _shot_sprout_case(force_placeholder: bool) -> void:
+	var intro := (load("res://scenes/intro.tscn") as PackedScene).instantiate()
+	add_child(intro)
+	await _settle()
+	intro._finished = true  # hentikan alur otomatis
+	intro._text.visible = false
+	AudioManager.stop_voice()
+	if force_placeholder:
+		var none: Array[Dictionary] = []
+		intro.use_sprout_stages(none)
+	# Tunggu tween warna latar slide 1 (1,2 dtk) selesai, lalu pakai warna
+	# slide terakhir (saat tunas muncul).
+	await get_tree().create_timer(1.3).timeout
+	var last: Dictionary = intro.SLIDES[intro.SLIDES.size() - 1]
+	if intro._uses_art():
+		intro._bg.art_modulate = intro.bg_tint(last)
+	await _settle()
+	var sprout: Node2D = intro._sprout
+	var stages: Array = intro._sprout_stages
+	var mode := "placeholder" if stages.is_empty() else "gambar"
+	var where := "tunas " + mode
+	if not force_placeholder:
+		var on_disk := 0
+		for spec: Dictionary in intro.SPROUT_STAGES:
+			on_disk += 1 if ResourceLoader.exists(spec["path"]) else 0
+		if stages.size() != on_disk:
+			_ui_fail(where, "%d tahap dipasang, %d file ada" % [stages.size(), on_disk])
+	var origin := sprout.global_position
+	var voice_seconds := AudioManager.voice_length(StringName("intro_%d" % intro.SLIDES.size()))
+	var slide_seconds: float = intro.slide_duration(last, voice_seconds)
+	var finish: float = intro.sprout_finish_time(slide_seconds, voice_seconds)
+	intro._show_sprout(finish)
+
+	# Jadwal frame (dtk dari awal slide). Waktu dihitung dari delta game (sama
+	# dengan tween), bukan jam dinding: menyimpan PNG membuat frame tersendat.
+	var g: float = intro.SPROUT_GROW_TIME
+	var cf: float = intro.SPROUT_CROSSFADE
+	var plan: Array = [["1_awal", 0.1], ["1_tumbuh", 0.45], ["1_utuh", g + 0.05]]
+	for i in range(1, stages.size()):
+		var t: float = intro.sprout_stage_time(i, stages.size(), finish)
+		plan.append(["%d_crossfade" % (i + 1), t - cf * 0.5])
+		plan.append(["%d_utuh" % (i + 1), t + 0.05])
+	var elapsed := 0.0
+	for step in plan:
+		var at: float = step[1]
+		while elapsed < at:
+			elapsed += get_process_delta_time()
+			await get_tree().process_frame
+		await _shot("intro_tunas_%s_%s" % [mode, step[0]])
+		var alphas: Array[String] = []
+		for st: Sprite2D in stages:
+			alphas.append("%.2f" % st.modulate.a)
+		print("[screenshot_ui] %s %s (%.2f dtk): skala %.3f, alpha tunas %.2f, alpha tahap [%s]" % [
+			where, step[0], elapsed, sprout.scale.x, sprout.modulate.a, ", ".join(alphas)])
+		var frame: String = step[0]
+		if frame.ends_with("_utuh") and not stages.is_empty():
+			var idx := int(frame.get_slice("_", 0)) - 1
+			for j in stages.size():
+				var want := 1.0 if j == idx else 0.0
+				if absf((stages[j] as Sprite2D).modulate.a - want) > 0.02:
+					_ui_fail(where, "saat %s alpha tahap %d = %.2f, harusnya %.0f" % [
+						frame, j + 1, (stages[j] as Sprite2D).modulate.a, want])
+	if absf(sprout.scale.x - 1.0) > 0.001:
+		_ui_fail(where, "skala akhir %.3f, harusnya 1" % sprout.scale.x)
+	print("[screenshot_ui] %s: voice slide 5 %.2f dtk, slide %.2f dtk, tahap terakhir utuh di %.2f dtk" % [
+		where, voice_seconds, slide_seconds, finish])
+	if voice_seconds > 0.0 and absf(finish - voice_seconds) > 0.01:
+		_ui_fail(where, "tahap terakhir utuh di %.2f dtk, voice selesai %.2f dtk" % [finish, voice_seconds])
+
+	var box_size: Vector2 = intro.SPROUT_BOX
+	if stages.is_empty():
+		var base := _stem_base(intro)
+		if base.distance_to(origin) > 0.5:
+			_ui_fail(where, "pangkal batang %s, harusnya %s" % [base, origin])
+		var final_size := _placeholder_bounds(intro).size
+		print("[screenshot_ui] %s: pangkal %s, ukuran akhir %s" % [where, base, final_size])
+		if final_size.distance_to(box_size) > 2.0:
+			_ui_fail(where, "ukuran akhir placeholder %s, harusnya sekitar %s" % [final_size, box_size])
+	else:
+		var k: float = (stages[0] as Sprite2D).scale.x
+		for j in stages.size():
+			var st: Sprite2D = stages[j]
+			var base_px: Vector2 = st.get_meta(&"sprout_base")
+			var top_px: float = float(st.get_meta(&"sprout_top"))
+			var base := st.get_global_transform() * base_px
+			var top := st.get_global_transform() * Vector2(base_px.x, top_px)
+			var size := Vector2(st.texture.get_width(), st.texture.get_height()) * st.scale.x
+			print("[screenshot_ui] %s tahap %d: skala %.5f, dasar tanah %s, tinggi di atas dasar %.1f px, kanvas %s px" % [
+				where, j + 1, st.scale.x, base, base.y - top.y, size])
+			if absf(st.scale.x - k) > 0.00001:
+				_ui_fail(where, "skala tahap %d %.5f beda dengan tahap 1 %.5f" % [j + 1, st.scale.x, k])
+			if base.distance_to(origin) > 0.05:
+				_ui_fail(where, "dasar tanah tahap %d di %s, harusnya %s" % [j + 1, base, origin])
+			if base.y - top.y > box_size.y + 0.05:
+				_ui_fail(where, "tahap %d setinggi %.1f px, kotak %.0f" % [j + 1, base.y - top.y, box_size.y])
+			if j == stages.size() - 1:
+				var half := maxf(base_px.x, st.texture.get_width() - base_px.x) * k
+				var fits_h := absf(base.y - top.y - box_size.y) < 0.05
+				var fits_w := absf(half * 2.0 - box_size.x) < 0.05
+				if not (fits_h or fits_w) or half * 2.0 > box_size.x + 0.05:
+					_ui_fail(where, "tahap terakhir tidak pas di kotak %s (tinggi %.1f, lebar %.1f)" % [
+						box_size, base.y - top.y, half * 2.0])
+	intro.queue_free()
+	await get_tree().process_frame
+
+
+## Tengah bawah batang placeholder.
+func _stem_base(intro: Node) -> Vector2:
+	var stem := intro._sprout.get_node("Stem") as Control
+	return stem.get_global_transform() * Vector2(stem.size.x / 2.0, stem.size.y)
+
+
+## Kotak pembatas placeholder di layar (batang + dua daun yang diputar).
+func _placeholder_bounds(intro: Node) -> Rect2:
+	var box := Rect2()
+	var first := true
+	for part in ["Stem", "LeafL", "LeafR"]:
+		var b := _rotated_bounds(intro._sprout.get_node(part) as Control)
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+## Tombol "Menu Utama" di peta: hover, konfirmasi Ya/Batal (pesan peta),
+## Batal menutup tanpa pindah scene.
+func _check_map_main_menu(map: Node) -> void:
+	var btn := map.get_node("TopBar/MainMenuButton") as Button
+	_hover(btn)
+	await get_tree().create_timer(0.4).timeout
+	await _shot("map_menu_utama_hover")
+	if not btn.scale.is_equal_approx(Vector2(1.08, 1.08)):
+		_ui_fail("peta", "tombol rumah tidak membesar saat hover (skala %s)" % btn.scale)
+	_mouse_move(Vector2(320, 340))
+	btn.pressed.emit()
+	await _settle()
+	await _shot("map_menu_utama_konfirmasi")
+	var popup: Control = map._confirm_popup
+	if popup == null or not _has_label(popup, map.MAIN_MENU_MESSAGE):
+		_ui_fail("peta", "konfirmasi Menu Utama tidak tampil / pesannya beda")
+	var batal := _find_button(popup, "Batal") if popup != null else null
+	if batal == null or _find_button(popup, "Ya") == null:
+		_ui_fail("peta", "konfirmasi Menu Utama tanpa tombol Ya / Batal")
+	else:
+		batal.pressed.emit()
+		await _settle()
+		if is_instance_valid(popup):
+			_ui_fail("peta", "Batal tidak menutup konfirmasi Menu Utama")
+	print("[screenshot_ui] peta: tombol rumah Menu Utama %s, gerigi %s" % [
+		btn.get_global_rect(), (map.get_node("TopBar/SettingButton") as Control).get_global_rect()])
+
+
+func _has_label(root: Node, text: String) -> bool:
+	for c in root.find_children("*", "Label", true, false):
+		if (c as Label).text == text:
+			return true
+	return false
+
+
+func _hud_of(scene: Node) -> CanvasLayer:
+	var hud: Variant = scene.get("_hud")
+	if hud == null:
+		hud = scene.get("_hud_layer")
+	return hud as CanvasLayer
+
+
+## Ikon Ulangi: kotak setinggi tombol Jeda, sejajar, GAP px di kirinya, dan
+## (termasuk saat membesar karena hover) tidak menimpa isi HUD lain: kapsul
+## koin, banner nama biome, teks petunjuk, label waktu/koin/kartu, dst.
+func _check_retry_layout(scene: Node, prefix: String) -> void:
+	var where := "ulangi " + prefix
+	var hud := _hud_of(scene)
+	var retry: TextureButton = scene.get("_retry_button")
+	var jeda := _find_button(hud, "Jeda")
+	if retry == null or jeda == null:
+		_ui_fail(where, "ikon Ulangi atau tombol Jeda tidak ada")
+		return
+	var r := Rect2(retry.position, retry.size)
+	var j := Rect2(jeda.position, jeda.size)
+	if absf(r.size.y - j.size.y) > 0.5 or absf(r.size.x - r.size.y) > 0.5:
+		_ui_fail(where, "ukuran ikon %s, harusnya %.0f x %.0f (tinggi Jeda)" % [r.size, j.size.y, j.size.y])
+	if absf(r.get_center().y - j.get_center().y) > 0.5:
+		_ui_fail(where, "ikon tidak sejajar Jeda (tengah y %.1f vs %.1f)" % [r.get_center().y, j.get_center().y])
+	if absf(j.position.x - r.end.x - RetryButton.GAP) > 0.5:
+		_ui_fail(where, "jarak ikon ke Jeda %.1f, harusnya %.1f" % [j.position.x - r.end.x, RetryButton.GAP])
+	# Membesar karena hover (UI.add_hover_motion: maks. 6% / 6 px per sisi).
+	var s := minf(UI.HOVER_MAX_SCALE, 1.0 + 2.0 * UI.HOVER_MAX_GROW_PX / maxf(r.size.y, 1.0))
+	var hover := r.grow(r.size.x * (s - 1.0) / 2.0)
+	var checked: PackedStringArray = []
+	for c in hud.get_children():
+		if c == retry or c == jeda or not c is Control or not (c as Control).visible:
+			continue
+		var cr := (c as Control).get_global_rect()
+		# Lewati lapisan selebar layar (menu Jeda, popup, kilat) dan label kosong.
+		if cr.size.x >= 600.0 and cr.size.y >= 300.0:
+			continue
+		if c is Label and (c as Label).text == "":
+			continue
+		checked.append("%s%s" % [c.name if not String(c.name).begins_with("@") else c.get_class(), cr])
+		if hover.intersects(cr):
+			_ui_fail(where, "ikon (hover) %s menimpa %s %s" % [hover, c.get_class(), cr])
+	print("[screenshot_ui] %s: ikon %s, Jeda %s; dicek terhadap %s" % [where, r, j, ", ".join(checked)])
+
+
+## Ikon Ulangi: hover, konfirmasi "Ulangi level ini?" (game dijeda, menu
+## Jeda tidak tampil), Batal melanjutkan game, Esc juga. Ya tidak ditekan.
+func _check_retry(scene: Node, prefix: String) -> void:
+	var where := "ulangi " + prefix
+	_check_retry_layout(scene, prefix)
+	var retry: TextureButton = scene.get("_retry_button")
+	if retry == null:
+		return
+	_hover(retry)
+	await get_tree().create_timer(0.3).timeout
+	await _shot("%s_ulangi_hover" % prefix)
+	_mouse_move(Vector2(4, 356))
+	var voice_before := AudioManager.is_voice_playing()
+
+	scene._confirm_retry()
+	await _settle()
+	await _shot("%s_ulangi_konfirmasi" % prefix)
+	var popup: Control = scene._confirm_popup
+	if popup == null or not _has_label(popup, RetryButton.CONFIRM_MESSAGE):
+		_ui_fail(where, "konfirmasi \"%s\" tidak tampil" % RetryButton.CONFIRM_MESSAGE)
+		return
+	if _find_button(popup, "Ya") == null or _find_button(popup, "Batal") == null:
+		_ui_fail(where, "konfirmasi tanpa tombol Ya / Batal")
+	if not scene._paused:
+		_ui_fail(where, "game tidak dijeda selama konfirmasi")
+	var pause_menu: Control = scene._pause_menu
+	if pause_menu != null and pause_menu.visible:
+		_ui_fail(where, "menu Jeda ikut tampil di belakang konfirmasi")
+	var p1 := _game_probe(scene)
+	await get_tree().create_timer(0.5).timeout
+	var p2 := _game_probe(scene)
+	if p1 != p2:
+		_ui_fail(where, "game tetap berjalan selama konfirmasi (%s -> %s)" % [p1, p2])
+	if voice_before and not AudioManager.is_voice_paused():
+		_ui_fail(where, "voice tidak dijeda selama konfirmasi")
+
+	# Batal = lanjut main.
+	_find_button(popup, "Batal").pressed.emit()
+	await _settle()
+	if is_instance_valid(popup):
+		_ui_fail(where, "Batal tidak menutup konfirmasi")
+	if scene._paused:
+		_ui_fail(where, "Batal tidak melanjutkan game")
+	await get_tree().create_timer(0.2).timeout
+	var p3 := _game_probe(scene)
+	if p3 == p2:
+		_ui_fail(where, "game tidak berjalan lagi setelah Batal (%s)" % p3)
+	if voice_before and AudioManager.is_voice_paused():
+		_ui_fail(where, "voice tidak lanjut setelah Batal")
+
+	# Esc / P saat konfirmasi = Batal.
+	scene._confirm_retry()
+	await _settle()
+	popup = scene._confirm_popup
+	var ev := InputEventAction.new()
+	ev.action = &"pause"
+	ev.pressed = true
+	get_viewport().push_input(ev)
+	await _settle()
+	if is_instance_valid(popup):
+		_ui_fail(where, "Esc tidak menutup konfirmasi")
+	if scene._paused or (pause_menu != null and pause_menu.visible):
+		_ui_fail(where, "Esc pada konfirmasi tidak kembali ke permainan")
+	print("[screenshot_ui] %s: konfirmasi %s, game %s -> (0,5 dtk) %s -> (Batal) %s" % [
+		where, "jeda" if p1 == p2 else "BERJALAN", p1, p2, p3])
+
+
+## Penanda game berjalan: mini-game = sisa waktu + sisa Freeze; explore =
+## mode kendali Binar (LOCKED saat dijeda).
+func _game_probe(scene: Node) -> String:
+	if scene is MinigameBase:
+		return "%.3f" % (float(scene.time_left) + float(scene._freeze_left))
+	var player: BinarPlayer = scene.get("_player")
+	return "kendali %d" % (player.control_mode if player != null else -1)
+
+
+## Menu Jeda: tinggal Lanjutkan, Pengaturan, Keluar ke Peta, Menu Utama.
+func _check_pause_menu(scene: Node, prefix: String) -> void:
+	var texts: Array[String] = []
+	for c in (scene._pause_menu as Node).find_children("*", "Button", true, false):
+		if (c as Button).visible:
+			texts.append((c as Button).text)
+	if texts != PAUSE_MENU_BUTTONS:
+		_ui_fail("menu Jeda " + prefix, "tombol %s, harusnya %s" % [texts, PAUSE_MENU_BUTTONS])
+	print("[screenshot_ui] menu Jeda %s: %s" % [prefix, texts])
+
+
+## Tombol "Mulai" di briefing (sebelum mini-game, mis. lari dari harimau):
+## font, ukuran, dan gaya setara dengan "Ganti Kartu" dan "Kembali" di panel
+## yang sama (papan kayu theme, Hey Comic, hover membesar).
+func _check_start_button(ex: Node) -> void:
+	var start := _find_button(ex._briefing, "Mulai")
+	var peers: Array[Button] = [_find_button(ex._briefing, "Ganti Kartu"), _find_button(ex._briefing, "Kembali")]
+	if start == null or peers.has(null):
+		_ui_fail("tombol Mulai", "tombol Mulai / Ganti Kartu / Kembali tidak ditemukan")
+		return
+	var fs := start.get_theme_font_size("font_size")
+	var sizes: Array[String] = []
+	for b in [start] + peers:
+		sizes.append("%s %d px %s" % [b.text, b.get_theme_font_size("font_size"), b.size])
+	for ref in peers:
+		var ref_fs := ref.get_theme_font_size("font_size")
+		if fs != ref_fs:
+			_ui_fail("tombol Mulai", "font %d, tombol %s %d" % [fs, ref.text, ref_fs])
+		if start.custom_minimum_size != ref.custom_minimum_size or start.size.distance_to(ref.size) > 0.5:
+			_ui_fail("tombol Mulai", "ukuran %s (min %s), tombol %s %s (min %s)" % [
+				start.size, start.custom_minimum_size, ref.text, ref.size, ref.custom_minimum_size])
+		if start.theme_type_variation != ref.theme_type_variation or start.flat != ref.flat:
+			_ui_fail("tombol Mulai", "gaya theme berbeda dengan tombol " + ref.text)
+	for state in ["normal", "hover", "pressed"]:
+		if start.has_theme_stylebox_override(state):
+			_ui_fail("tombol Mulai", "stylebox %s ditimpa (harusnya papan kayu theme)" % state)
+	if not start.has_meta(&"ui_hover_motion"):
+		_ui_fail("tombol Mulai", "tanpa efek hover membesar")
+	_hover(start)
+	await get_tree().create_timer(0.4).timeout
+	await _shot("explore_briefing_mulai_hover")
+	_mouse_move(Vector2(4, 356))
+	await get_tree().create_timer(0.2).timeout
+	print("[screenshot_ui] tombol briefing: %s" % ", ".join(sizes))
+
+
+## Papan hasil: celah antar tombol = BUTTON_GAP_PX, baris simetris di tengah
+## (BUTTON_ROW_CENTER_X_PX), tombol samping sama besar dan sejajar, semua di
+## dalam papan dan di antara kedua paku.
+func _check_result_buttons(root: Node, where: String) -> void:
+	var rb: ResultBoard = null
+	for c in root.find_children("*", "Control", true, false):
+		if c is ResultBoard:
+			rb = c
+	if rb == null:
+		_ui_fail(where, "ResultBoard tidak ditemukan")
+		return
+	var board: TextureRect = null
+	for c in rb.find_children("*", "TextureRect", true, false):
+		var t := (c as TextureRect).texture
+		if t != null and t.resource_path.ends_with("result_board.png"):
+			board = c
+	var buttons: Array[TextureButton] = []
+	for c in board.get_children():
+		if c is TextureButton:
+			buttons.append(c)
+	buttons.sort_custom(func(a: TextureButton, b: TextureButton) -> bool: return a.position.x < b.position.x)
+	var k: float = rb._k
+	var gap_want := ResultBoard.BUTTON_GAP_PX * k
+	var gaps: Array[float] = []
+	for i in range(buttons.size() - 1):
+		var g := buttons[i + 1].position.x - (buttons[i].position.x + buttons[i].size.x)
+		gaps.append(g)
+		if absf(g - gap_want) > 0.05:
+			_ui_fail(where, "celah tombol %d-%d %.2f px, harusnya %.2f" % [i + 1, i + 2, g, gap_want])
+	var left := buttons[0].position.x
+	var right := buttons[-1].position.x + buttons[-1].size.x
+	var center := ResultBoard.BUTTON_ROW_CENTER_X_PX * k
+	if absf((left + right) / 2.0 - center) > 0.05:
+		_ui_fail(where, "baris tombol tidak simetris (tengah %.2f, harusnya %.2f)" % [(left + right) / 2.0, center])
+	if absf(buttons[0].size.x - buttons[-1].size.x) > 0.05 \
+			or absf(buttons[0].position.y - buttons[-1].position.y) > 0.05:
+		_ui_fail(where, "tombol kiri dan kanan tidak sama besar / sejajar")
+	if left < BOARD_NAIL_LEFT_END_PX * k or right > BOARD_NAIL_RIGHT_START_PX * k:
+		_ui_fail(where, "tombol menimpa paku (x %.1f-%.1f, paku %.1f / %.1f)" % [
+			left, right, BOARD_NAIL_LEFT_END_PX * k, BOARD_NAIL_RIGHT_START_PX * k])
+	var board_rect := Rect2(Vector2.ZERO, board.size)
+	for b in buttons:
+		if not board_rect.encloses(Rect2(b.position, b.size)):
+			_ui_fail(where, "tombol %s keluar papan" % b.tooltip_text)
+	print("[screenshot_ui] papan hasil %s: %d tombol, celah %s px (target %.2f), x %.1f-%.1f di papan %.1f, sisa ke paku kiri %.1f, kanan %.1f" % [
+		where, buttons.size(), gaps, gap_want, left, right, board.size.x,
+		left - BOARD_NAIL_LEFT_END_PX * k, BOARD_NAIL_RIGHT_START_PX * k - right])
 
 
 # --------------------------------------------------------------- bantuan --

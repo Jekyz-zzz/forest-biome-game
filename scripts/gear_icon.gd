@@ -1,15 +1,26 @@
 @tool
 class_name GearIcon
 extends Control
-## Ikon tombol Pengaturan di peta (child dari TopBar/SettingButton).
+## Ikon tombol papan kayu di peta: roda gigi (TopBar/SettingButton/GearIcon)
+## atau rumah (TopBar/MainMenuButton/HomeIcon), dipilih lewat `symbol`.
 ##
-## Kalau file ICON_PATH ada, gambar itu yang dipakai: dipusatkan dan rasionya
-## dijaga, sama seperti ikon Shop. Cukup taruh file-nya, tanpa mengubah kode
-## (buka Godot sekali supaya file ter-import).
-## Kalau belum ada, digambar papan kayu + roda gigi dengan warna yang
-## menyerupai ikon Shop.
+## Kalau file ikon untuk simbol itu ada (ICON_PATH / HOME_ICON_PATH), gambar itu
+## yang dipakai: dipusatkan dan rasionya dijaga, sama seperti ikon Shop. Cukup
+## taruh file-nya, tanpa mengubah kode (buka Godot sekali supaya ter-import).
+## Kalau belum ada, digambar papan kayu + simbol krem dengan warna yang
+## menyerupai ikon Shop. Papan, warna, garis tepi, dan bayangan sama untuk
+## kedua simbol, jadi kedua tombol selalu serasi.
+
+enum Symbol { GEAR, HOME }
 
 const ICON_PATH := "res://assets/ui/buttons/btn_setting.png"
+const HOME_ICON_PATH := "res://assets/ui/buttons/btn_main_menu.png"
+
+@export var symbol: Symbol = Symbol.GEAR:
+	set(value):
+		symbol = value
+		_load_texture()
+		queue_redraw()
 
 ## Warna cadangan, diambil dari papan "SHOP" di btn_shop.png.
 const BOARD := Color("d48a4c")
@@ -24,10 +35,14 @@ var _texture: Texture2D
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists(ICON_PATH):
-		_texture = load(ICON_PATH) as Texture2D
+	_load_texture()
 	resized.connect(queue_redraw)
 	queue_redraw()
+
+
+func _load_texture() -> void:
+	var path := HOME_ICON_PATH if symbol == Symbol.HOME else ICON_PATH
+	_texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
 func _draw() -> void:
@@ -47,7 +62,7 @@ func _draw_texture_fit() -> void:
 	draw_texture_rect(_texture, Rect2((size - draw_size) * 0.5, draw_size), false)
 
 
-## Papan kayu persegi membulat + roda gigi krem.
+## Papan kayu persegi membulat + roda gigi / rumah krem.
 func _draw_fallback() -> void:
 	var side := minf(size.x, size.y) * 0.9
 	if side <= 4.0:
@@ -72,8 +87,9 @@ func _draw_fallback() -> void:
 
 	var center := rect.get_center() + Vector2(0, side * 0.03)
 	var outer := side * 0.33
-	var pts := _gear_points(center, outer, outer * 0.74)
-	# Bayangan + garis tepi gelap, lalu badan roda gigi.
+	var pts := _home_points(center, outer) if symbol == Symbol.HOME \
+		else _gear_points(center, outer, outer * 0.74)
+	# Bayangan + garis tepi gelap, lalu badan simbol.
 	var shadow := PackedVector2Array()
 	for p in pts:
 		shadow.append(p + Vector2(0, side * 0.035))
@@ -81,10 +97,34 @@ func _draw_fallback() -> void:
 	draw_colored_polygon(pts, GEAR)
 	var outline := pts.duplicate()
 	outline.append(pts[0])
-	draw_polyline(outline, GEAR_EDGE, maxf(1.2, side * 0.03), true)
-	# Lubang tengah.
-	draw_circle(center, outer * 0.34, BOARD, true, -1.0, true)
-	draw_circle(center, outer * 0.34, GEAR_EDGE, false, maxf(1.2, side * 0.03), true)
+	var line_w := maxf(1.2, side * 0.03)
+	draw_polyline(outline, GEAR_EDGE, line_w, true)
+	if symbol == Symbol.HOME:
+		# Pintu: warna papan dengan garis tepi, sama seperti lubang roda gigi.
+		var door := PackedVector2Array([
+			center + Vector2(-0.2, 0.88) * outer, center + Vector2(-0.2, 0.36) * outer,
+			center + Vector2(0.2, 0.36) * outer, center + Vector2(0.2, 0.88) * outer])
+		draw_colored_polygon(door, BOARD)
+		var door_line := door.duplicate()
+		door_line.append(door[0])
+		draw_polyline(door_line, GEAR_EDGE, line_w, true)
+	else:
+		# Lubang tengah.
+		draw_circle(center, outer * 0.34, BOARD, true, -1.0, true)
+		draw_circle(center, outer * 0.34, GEAR_EDGE, false, line_w, true)
+
+
+## Rumah: atap segitiga dengan sedikit tritisan + badan persegi, setinggi dan
+## selebar roda gigi (radius `r`), titik tengah visual di `center`.
+func _home_points(center: Vector2, r: float) -> PackedVector2Array:
+	var spec := [
+		Vector2(0.0, -0.98), Vector2(1.02, 0.0), Vector2(0.72, 0.0),
+		Vector2(0.72, 0.88), Vector2(-0.72, 0.88), Vector2(-0.72, 0.0),
+		Vector2(-1.02, 0.0)]
+	var pts := PackedVector2Array()
+	for v: Vector2 in spec:
+		pts.append(center + v * r)
+	return pts
 
 
 func _gear_points(center: Vector2, outer: float, inner: float) -> PackedVector2Array:

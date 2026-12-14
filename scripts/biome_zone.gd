@@ -148,6 +148,13 @@ func _refresh() -> void:
 ## Letakkan judul + status tepat di bawah gambar yang benar-benar
 ## tergambar (Art memakai "keep aspect centered", jadi tinggi gambar bisa
 ## lebih kecil dari kotaknya).
+## Bila judul tampil (zone_title diisi), kotak gambar diperpendek setinggi
+## judul + status, jadi zona tetap seukuran node-nya dan judul jatuh di tempat
+## tulisan nama pada ikon lama (ikon baru tanpa tulisan). Tanpa judul, kotak
+## gambar tetap menyisakan ART_BOTTOM_GAP untuk status (seperti semula).
+const ART_BOTTOM_GAP := 16.0
+
+
 func _layout_content() -> void:
 	pivot_offset = size / 2.0
 	var content := get_node_or_null("Content") as Control
@@ -155,6 +162,13 @@ func _layout_content() -> void:
 	var placeholder := get_node_or_null("Placeholder") as Control
 	if content == null:
 		return
+	var title := get_node_or_null("Content/Title") as Control
+	var gap := ART_BOTTOM_GAP
+	if title != null and title.visible:
+		gap = maxf(gap, content.get_combined_minimum_size().y)
+	for box: Control in [art_rect, placeholder]:
+		if box != null:
+			box.offset_bottom = -gap
 	var bottom := size.y
 	if art_rect != null and art_rect.visible and art_rect.texture != null:
 		var area := art_rect.size

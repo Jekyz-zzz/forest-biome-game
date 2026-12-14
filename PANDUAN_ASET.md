@@ -39,20 +39,28 @@ di scene:
 
 | Yang ingin diubah | Caranya |
 | --- | --- |
-| Gambar latar | Timpa `assets/ui/main_menu_bg.png`. Rasio 45:32 (2880x2048). Jendela menu otomatis memakai rasio yang sama, jadi gambar tidak ter-crop. |
-| Tombol PLAY / SETTING / EXIT | Node `Planks/PlayButton`, `Planks/SettingButton`, `Planks/ExitButton`. Area tombol menutupi seluruh papan (ekor sampai ujung panah) dan `rotation` mengikuti kemiringan papan; `pivot_offset` = tengah badan papan. Posisi teks di tengah badan papan diatur lewat metadata `text_margin_left` / `text_margin_right` (Inspector → Metadata). |
+| Gambar latar | Timpa `assets/ui/main_menu_bg.png` (sekarang 2880x2048, rasio 45:32). Node `Background` (TextureRect, `stretch_mode` = keep aspect covered) diskalakan **cover** selebar layar 640: tingginya 455 px, digeser ke atas lewat `offset_top` = -65 (langit dipotong 65 px, rumput bawah 30 px; `offset_bottom` = 455 - 360 - 65 = 30,111). Gambar pengganti dengan rasio lain: hitung ulang kedua offset dan geser tombol papan. |
+| Tombol PLAY / SETTING / EXIT | Node `Planks/PlayButton`, `Planks/SettingButton`, `Planks/ExitButton` (y atas 129 / 190 / 253, sudah ikut geseran latar -65). Area tombol menutupi seluruh papan (ekor sampai ujung panah) dan `rotation` mengikuti kemiringan papan; `pivot_offset` = tengah badan papan. Posisi teks di tengah badan papan diatur lewat metadata `text_margin_left` / `text_margin_right` (Inspector → Metadata). |
 | Font tombol | Font judul dari theme (Hey Comic, lihat §9). Tidak ada path font di `scripts/main_menu.gd`. |
 | Ukuran font | Konstanta `PLANK_FONT_SIZE` (24) di `scripts/main_menu.gd`, seragam untuk ketiga papan; 24 dipilih agar SETTING muat di badan papan dengan margin. `CREDITS_FONT_SIZE` (24) untuk tombol KREDIT, `POPUP_TITLE_FONT_SIZE` (28) untuk judul popup. |
 | Warna teks | Konstanta `INK`, `INK_HOVER`, `INK_PRESSED`, `CREAM_OUTLINE`, `SHADOW` di `scripts/main_menu.gd`. |
 | Efek hover | `_on_plank_hover()` di `scripts/main_menu.gd`: tombol membesar (1.08x), menyala, dan bergoyang halus. Efek tekan ada di `_on_plank_down/up`. |
-| Kredit | Tombol kecil `KREDIT` di kiri bawah. Isi popup ada di `SettingsPopup.open_credits()` (`scripts/settings_popup.gd`), sama dengan tombol Kredit di popup Pengaturan. |
+| Kredit | Tombol kecil `KREDIT` di kiri bawah (`CreditsButton`, y 317-347). Isi popup ada di `SettingsPopup.open_credits()` (`scripts/settings_popup.gd`), sama dengan tombol Kredit di popup Pengaturan. **Wajib ditambahkan:** sumber + lisensi gambar stok tunas intro (`tunas_1..4.png`), link menyusul dari tim. |
 
 Catatan:
 
 - Gambar latar sudah memuat judul **RIMBANA** dan papan kayu kosong, jadi teks
   tombol ditulis langsung di atas papan memakai Hey Comic.
-- Jendela menu **1350 x 960** (area desain **640 x 455**). Saat masuk gameplay,
-  jendela kembali ke **1440 x 810**.
+- Area desain menu **640 x 360** (16:9), jendela **1440 x 810**, sama dengan semua layar
+  lain. Ukuran jendela tidak lagi berganti saat pindah menu ↔ gameplay.
+  (`GameState.apply_menu_window()` dipertahankan namanya, isinya sama dengan
+  `apply_game_window()`.)
+- Potongan 65 px dipilih supaya yang penting tetap utuh: logo RIMBANA 39 px dari
+  tepi atas, papan EXIT 47 px dari tepi bawah, Binar dan KREDIT utuh, dan tepi
+  atas jatuh di celah antarburung (tidak ada burung terbelah). Rinciannya di
+  komentar atas `scripts/main_menu.gd`.
+- Cek: `screenshot_ui --only=menu` (logo, papan, Binar, KREDIT di dalam layar;
+  juga memotret perpindahan menu → intro, `ui_<tag>_menu_ke_intro_1..4.png`).
 - **SETTING** membuka popup Pengaturan (lihat di bawah). **EXIT** menutup game.
 
 ### Popup Pengaturan (`scenes/settings_popup.tscn`, `scripts/settings_popup.gd`)
@@ -101,14 +109,16 @@ Dua versi, dipilih lewat `SettingsPopup.open(parent, style)`:
 | Yang ingin diubah | Caranya |
 | --- | --- |
 | Gambar latar peta | Pilih node **Map** → Inspector → **Background** → *Load* gambar, atau timpa `assets/placeholders/map_background.png`. |
-| Font UI peta | Ikut theme global (§9). Nama zona dan "Terkunci" (`biome_zone.tscn`, node `Content/Title` dan `LockOverlay/VBox/LockLabel`) memakai variasi `TitleLabel`; status dan koin memakai font teks. |
+| Font UI peta | Ikut theme global (§9). Nama zona (`biome_zone.tscn`, node `Content/Title`) memakai variasi `ZoneTitleLabel` (Hey Comic dipertebal); "Terkunci" (`LockOverlay/VBox/LockLabel`) memakai `TitleLabel`; status dan koin memakai font teks. |
 | Ikon koin | Timpa `assets/ui/icons/coin.png` (otomatis dipusatkan di kotak 20×20). |
 | Tombol Setting | Node `TopBar/SettingButton` (pojok kanan atas, ukuran sama dengan Shop 72×62). Geser di viewport. Membuka popup pengaturan bersama. |
-| Ikon Setting | Taruh `assets/ui/buttons/btn_setting.png`, otomatis dipakai (dipusatkan, rasio dijaga) tanpa ubah kode. Selama file belum ada, child `GearIcon` menggambar papan kayu + roda gigi. |
+| Tombol Menu Utama | Node `TopBar/MainMenuButton` di pojok kiri atas: cermin tombol gerigi (72×62, x 8 = jarak gerigi ke tepi kanan, y 4 sama dengan gerigi, efek hover/tekan sama). Ikon digambar child `HomeIcon` (script `gear_icon.gd`, `symbol` = Rumah): papan oranye, bingkai cokelat, rumah krem. Membuka konfirmasi Ya/Batal (`scripts/confirm_popup.gd`) "Kembali ke menu utama? Progresmu sudah tersimpan."; Ya menyimpan lalu ke menu utama. Cek: `tools/screenshot_map.tscn` (`masalah layout: 0`, termasuk tidak menimpa judul). |
+| Ikon Setting / Menu Utama | Taruh `assets/ui/buttons/btn_setting.png` (gerigi) / `btn_main_menu.png` (rumah), otomatis dipakai (dipusatkan, rasio dijaga) tanpa ubah kode. Selama file belum ada, `GearIcon` / `HomeIcon` menggambar papan kayu + roda gigi / rumah. Kalau salah satu diberi gambar, beri juga yang lain supaya gayanya tetap sama. |
 | Posisi zona | Pilih **Zones/ZoneHujan**, **ZoneSabana**, atau **ZoneMangrove** → drag di viewport. |
 | Ukuran zona | Tarik handle, atau atur `offset_left/top/right/bottom`. |
-| Gambar zona | Pilih zona → properti **Art** → *Load*, atau timpa `assets/placeholders/zone_hujan.png`, `zone_sabana.png`, `zone_mangrove.png`. |
-| Judul / warna zona | Properti **Zone Title** dan **Accent**. |
+| Gambar zona | Timpa `assets/sprites/map/zones/zone_hujan.png`, `zone_sabana.png`, `zone_mangrove_locked.png` (nama tetap). Versi sekarang dari nastitiayyu: tanpa bingkai putih dan **tanpa tulisan nama**. Versi lama berbingkai dicadangkan di `C:\Users\zahyr\documents\rimbana_cadangan_aset\zona_lama\`. Ikon ini juga dipakai layar kuis (`"zone_icon"` di `biome_data.gd`). |
+| Nama zona | Properti **Zone Title** di tiap zona (`map.tscn`): "Hutan Hujan Tropis", "Hutan Sabana", "Hutan Bakau". Gaya mirip tulisan di ikon lama: cokelat `#754018`, outline putih 4, bayangan tipis, 11 px (`Content/Title` di `biome_zone.tscn`). 11 px dipilih karena "Hutan Hujan Tropis" pas selebar zona Hujan (107 px; zona memotong isi di luar kotaknya). Bila nama diisi, kotak gambar diperpendek setinggi nama + status (`_layout_content()` di `biome_zone.gd`), jadi nama jatuh di tempat tulisan lama dan status tetap di bawahnya. |
+| Warna zona | Properti **Accent**. |
 | Tambah zona | Klik kanan **Zones** → *Instantiate Child Scene* → `scenes/biome_zone.tscn`, isi `Biome Id` dan `Zone Title`. |
 
 Catatan:
@@ -193,16 +203,26 @@ Catatan:
   - Ukuran, warna, dan kecepatan diatur di konstanta atas `speech_bubble.gd`
     (`WIDTH`, `TEXT_SIZE` = 15 sama dengan teks soal kuis, `BG`, `TYPE_LEAD`, ...).
   - Cek layout: `screenshot_ui --only=bubble` (cetak `masalah layout: N`, target 0).
-- **Menu Jeda** (explore dan semua mini-game): Lanjutkan, Ulangi, Keluar ke
+- **Menu Jeda** (explore dan semua mini-game): Lanjutkan, Pengaturan, Keluar ke
   Peta, Menu Utama. Kedua tombol keluar memakai popup konfirmasi yang sama
   (`scripts/confirm_popup.gd`, tombol Ya / Batal). Esc/P saat konfirmasi
   terbuka = Batal.
+- **Ikon Ulangi** (explore dan semua mini-game, `scripts/retry_button.gd`,
+  `RetryButton.add_beside()`): tombol gambar `assets/ui/results/btn_retry.png`
+  di kiri tombol Jeda, setinggi Jeda (explore 32 px, mini-game 35 px), jarak
+  `GAP` 6 px. Hover membesar, ditekan menggelap (`UI.image_button`, sama dengan
+  tombol papan hasil). Klik → konfirmasi "Ulangi level ini?" (Ya / Batal), game
+  dijeda selama konfirmasi terbuka; Ya = mulai ulang level, Batal / Esc = lanjut
+  main. Tidak aktif saat menu Jeda, gerbang, atau briefing terbuka.
 - **HUD atas** (dibuat lewat kode di `_build_hud()`): kapsul koin di kiri atas (latar gelap
   semi-transparan `HUD_CAPSULE_BG`, ikon `coin.png` + angka font teks ZT Nature), tombol
   Jeda di kanan atas, sejajar dan setinggi kapsul (`HUD_TOP`, `HUD_HEIGHT` = 32 px; kalau teks Jeda
   butuh lebih tinggi, kapsul ikut). Nama biome tampil sebagai banner papan kayu kecil di tengah atas
   saat masuk biome, lalu memudar (`NAME_BANNER_HOLD`, `NAME_BANNER_FADE`), dan menjadi judul menu
-  Jeda explore. Teks petunjuk ada di bawah baris HUD.
+  Jeda explore. Teks petunjuk ada di bawah baris HUD. Ikon Ulangi di kiri Jeda (lihat di atas).
+- **Briefing mini-game** (popup sebelum gerbang): tombol "Ganti Kartu", "Mulai", dan "Kembali"
+  setara: papan kayu, Hey Comic, font 14, tinggi 34, selebar panel (`BRIEFING_BUTTON_FONT`,
+  `BRIEFING_BUTTON_SIZE` di `scripts/explore.gd`).
 - Panjang level dan posisi gerbang ada di konstanta `scripts/explore.gd`
   (`GATE_X`, panjang tanah). Kursor/tombol HUD tetap di layar.
 
@@ -253,6 +273,8 @@ Ganti nyala api lewat spritesheet `assets/sprites/minigames/fire_sheet.png`
 `assets/sprites/minigames/fire_frames.tres`; node `Flame` memakai animasi
 `burn`. Geser `FirePrototype` untuk mengubah posisi api; skalanya tumbuh
 otomatis seiring waktu. Ikon kesehatan hutan digambar oleh skrip (`LeafIcon`).
+Baris "Hutan:" ditambatkan 10 px di kiri ikon Ulangi (`HEALTH_ROW_GAP` di
+`scripts/minigame_fire.gd`), jadi ikut bergeser bila HUD berubah.
 
 ## 7. Mini-game Sampah (`scenes/minigame_trash.tscn`)
 
@@ -271,10 +293,36 @@ konstanta `TOTAL_TRASH` di `scripts/minigame_trash.gd`.
 
 | Scene | Node yang bisa diedit |
 | --- | --- |
-| `intro.tscn` | `Background`, `Sprout/Stem`, `Sprout/LeafL`, `Sprout/LeafR`, `StoryText`, `SkipButton`. |
+| `intro.tscn` | `Background`, `Sprout` (titik pangkal tunas), `Sprout/Stem`, `Sprout/LeafL`, `Sprout/LeafR` (placeholder), `StoryText`, `SkipButton`. Lihat "Tunas intro" di bawah. |
 | `quiz.tscn` | `Background` (TextureRect, `assets/ui/results/result_bg.png`). Isi layar dibuat lewat kode, lihat "Layar kuis" di bawah. |
 | `shop.tscn` | `Background` (TextureRect, `assets/ui/shop/shop_bg.png`), `Items/Bibit`, `Items/SuperPupuk`, `Items/Kompos` (barang kios; posisi, ukuran, gambar aman diubah, **jangan ubah `item_id`**). Lihat "Toko" di bawah. |
 | `results.tscn` | `Background` (tertutup latar `ResultBoard`), `ConfettiLeaf` (prototipe konfeti; diduplikasi saat menang). |
+
+### Tunas intro (`scripts/intro.gd`)
+
+Tunas muncul di slide terakhir ("Maukah kamu menjadi penjaga terakhirnya?...") dalam 4 tahap.
+
+| | |
+| --- | --- |
+| File | `assets/sprites/intro/tunas_1.png` … `tunas_4.png` (1 paling kecil, 4 paling besar, masing-masing dengan gundukan tanah). Daftar file + titik dasar ada di `SPROUT_STAGES`. |
+| Sumber | **Gambar stok.** Sumber dan lisensinya **wajib** dicantumkan di halaman Kredit (`SettingsPopup.open_credits()`), link menyusul dari tim. |
+| Ukuran tampil | Satu skala untuk keempat tahap, dihitung dari tahap 4 supaya muat di kotak **64 x 52 px desain** (`SPROUT_BOX`, sama dengan placeholder). Beda besar-kecil antartahap = seperti gambar aslinya (tinggi di atas tanah 24 / 29 / 37 / 52 px). |
+| Perataan | Kanvas tiap file berbeda (dipotong manual). Tiap tahap diratakan lewat `"base"` = titik tengah-bawah gundukan tanah dalam piksel gambar itu; titik itu diletakkan di titik node `Sprout` (320, 170), jadi tanah tidak bergeser saat tahap berganti. `"top"` = baris teratas yang tidak transparan. PNG tidak diedit. |
+| Import | Mipmaps → Generate **menyala** di keempat file (gambar diperkecil ±17x). |
+
+- Urutan: tahap 1 tumbuh dari skala 0,05 ke 1 dari dasar tanah (1,6 dtk, cubic ease-out, memudar
+  masuk 0,35 dtk), lalu berganti ke tahap 2, 3, 4 dengan crossfade 0,4 dtk (tahap baru memudar
+  masuk di atas tahap lama; tahap lama memudar keluar di paruh kedua). Pergantian dibagi rata
+  supaya **tahap 4 utuh tepat saat voice over slide itu selesai** (`intro_5`, 7,36 dtk; tanpa voice:
+  0,9 dtk sebelum slide habis). Konstanta `SPROUT_*` di `intro.gd`.
+- Cadangan: file yang tidak ada dilewati; tanpa satu file pun dipakai placeholder `Sprout/Stem`,
+  `LeafL`, `LeafR` (tumbuh dengan cara yang sama, pola seperti AudioManager).
+- **Mengganti file:** ukur ulang `"base"` dan `"top"` di `SPROUT_STAGES`. Cara ukur: buka PNG di
+  editor gambar, cari baris terbawah gundukan tanah (y) dan tengah kiri-kanan tanah (x); `"top"` =
+  baris piksel teratas yang tidak transparan. Keempat file sekarang transparan penuh, tanpa
+  bingkai atau garis tepi, tidak ada piksel di tepi kanvas.
+- Cek: `screenshot_ui --only=tunas` (frame `ui_<tag>_intro_tunas_gambar_*` per tahap dan
+  `_placeholder_*`; skala sama, dasar tanah diam, tahap 4 pas di kotak, waktu tahap 4 = akhir voice).
 
 ### Layar hasil: kuis dan mini-game (komponen `scripts/result_board.gd`)
 
@@ -310,6 +358,11 @@ saat gagal. Koin dan status "saved" tetap hanya saat menang (`minigame_base._fin
   Bintang menumpang di tepi atas kertas, label rata kiri (Hey Comic, `TitleLabel`) dan angka rata
   kanan (ZT Nature Black, `BoldLabel`), keduanya cokelat tua, tombol di bawah kertas di antara dua paku. Baris 3 tombol: rumah lebih besar dan
   sedikit lebih tinggi. Baris 2 tombol (kuis kalah): sama besar dan sejajar.
+- Celah antar bingkai tombol `BUTTON_GAP_PX` = **21 px gambar papan** (sesuai mockup, ±4 px di
+  layar). Baris 3 tombol tetap di dalam kertas, di antara kedua paku, dan simetris terhadap tengah
+  kertas (x 671 gambar papan). Paku di gambar sendiri tidak simetris, jadi jarak ke paku kiri
+  lebih lebar dari ke paku kanan. Tombol dibuat lewat `UI.image_button()` (juga dipakai ikon
+  Ulangi di HUD).
 - Pesan di bawah papan: maksimal 2 baris (11 px dan 10 px); baris 2 berwarna kuning.
 - Posisi di dalam papan diatur konstanta `*_PX` di atas `result_board.gd`, dalam **piksel gambar
   `result_board.png`** (1406×1306), jadi ikut mengecil bersama `BOARD_H`: `STARS_RECT_PX`,
@@ -429,6 +482,7 @@ Font langsung. Sumber dan lisensi: `assets/fonts/README.md`.
 | Peran | Font | Di theme | Dipakai untuk |
 | --- | --- | --- | --- |
 | Judul / label pendek | Hey Comic (`hey_comic.ttf`) lewat `assets/fonts/font_judul.tres` | `Button`, `TitleLabel` | judul layar, banner, nama biome, nama objek di gelembung, label tombol pendek (PLAY, Mulai, Lanjut, Beli, Pasang, Jeda, Kembali), label SKOR/TERBAIK/KOIN |
+| Nama zona peta | Hey Comic dipertebal (FontVariation `variation_embolden` 0,6 di dalam theme, dasar `font_judul.tres`) | `ZoneTitleLabel` | nama zona di peta, meniru tulisan tebal di ikon zona lama |
 | Teks | ZT Nature Medium (`zt_nature_medium.ttf`) | font default, `ButtonLong` | narasi intro, gelembung info, soal + pilihan + penjelasan kuis, Setting, deskripsi toko, petunjuk, toast, HUD |
 | Tebal | ZT Nature Black (`zt_nature_black.ttf`) | `BoldLabel` | angka papan hasil, jawaban benar di kuis |
 
@@ -450,7 +504,7 @@ Mengganti font:
 ## 10. Resolusi & filter pixel
 
 - Layar desain gameplay: **640 x 360**; jendela gameplay **1440 x 810**.
-- Jendela menu **1350 x 960** dengan area desain **640 x 455** (45:32).
+- Menu utama memakai area dan jendela yang sama (640 x 360 / 1440 x 810); lihat §2.
 - Mode stretch: **canvas_items** dengan skala *fractional*.
 - Tekan **F11** untuk fullscreen.
 - Filter tekstur: **Nearest** (Project Settings → Rendering → Textures →
