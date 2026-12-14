@@ -81,6 +81,10 @@ var _log_proto: Node2D
 var _player_start := Vector2(160, 284)
 var _tiger_start := Vector2(-160, 324)
 var _obstacle_spawn := Vector2(700, 324)
+## Klik / ketukan sedang ditahan di area permainan (bukan di tombol HUD seperti
+## Jeda atau Ulangi). Diisi _unhandled_input: klik yang mengenai tombol sudah
+## dipakai tombolnya dan tidak sampai ke sini.
+var _pointer_jump := false
 
 
 func _build_world() -> void:
@@ -238,6 +242,13 @@ func _update_ground() -> void:
 	_ground_scroll_node.position.x = -fmod(_ground_scroll, _ground_period)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	super(event)
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
+		_pointer_jump = mb.pressed
+
+
 func _marker_position(node_name: String, fallback: Vector2) -> Vector2:
 	var marker := get_node_or_null(node_name) as Node2D
 	return marker.position if marker != null else fallback
@@ -264,7 +275,11 @@ func _game_tick(delta: float) -> void:
 				d.position.x += 760.0
 
 	# Lompat.
-	var want_jump := Input.is_action_just_pressed("jump") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	# Ketuk / klik di mana saja di area permainan = lompat (tahan = terus melompat).
+	# Sentuhan di HP sampai ke sini sebagai klik tiruan (emulate_mouse_from_touch).
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_pointer_jump = false
+	var want_jump := Input.is_action_just_pressed("jump") or _pointer_jump
 	if want_jump and _player.is_on_floor():
 		_player.velocity.y = jump_velocity
 		AudioManager.play_sfx(&"jump")

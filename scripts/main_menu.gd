@@ -103,6 +103,8 @@ func _style_credits(b: Button) -> void:
 		b.add_theme_stylebox_override(state, empty)
 
 	b.pressed.connect(_open_credits)
+	# Tulisan KREDIT hanya 30 px tinggi: area sentuh diperluas ke 44 px.
+	UI.ensure_touch_hit(b)
 	b.mouse_entered.connect(_on_credits_hover.bind(b, true))
 	b.mouse_exited.connect(_on_credits_hover.bind(b, false))
 
