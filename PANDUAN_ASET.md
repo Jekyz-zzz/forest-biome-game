@@ -226,6 +226,19 @@ Catatan:
 - Panjang level dan posisi gerbang ada di konstanta `scripts/explore.gd`
   (`GATE_X`, panjang tanah). Kursor/tombol HUD tetap di layar.
 
+### Ukuran Binar (`scenes/player.tscn`, `scripts/player.gd`)
+- Satu angka: `VISUAL_SCALE` di `player.gd` (sekarang **1.5**; 1.0 = ukuran awal, tinggi 63 px).
+  Saat game berjalan `apply_visual_scale()` menghitung semuanya dari angka itu:
+  skala sprite (0.18 x skala), **ukuran** collision (36x64 x skala, bukan scale node fisika),
+  bayangan (0.5 x skala), kecepatan jalan dan lompat (x akar skala, jadi tinggi lompatan x skala),
+  dan kecepatan animasi (/ akar skala, supaya kaki tidak terlihat meluncur).
+- Kaki selalu di `FOOT_Y` = 34 px di bawah titik pusat node, jadi `PlayerStart` dan spawn tidak perlu
+  digeser saat skala diganti. Nilai di `player.tscn` hanya pratinjau editor (disamakan untuk 1.5).
+- Filter sprite dan bayangan: Linear + mipmap (`texture_filter = 4`, `.import` mipmap menyala),
+  karena sprite 415x470 diperkecil jauh dan Nearest membuat garisnya bergerigi.
+- Gelembung info tidak pernah menutupi kepala Binar saat berdiri (`BUBBLE_HEAD_GAP` di `explore.gd`).
+- Cek: `tools/screenshot_binar.tscn` (`--only=filter,explore,runner`, target `binar: masalah: 0`).
+
 ## 5. Mini-game Hutan Hujan (`scenes/minigame_runner.tscn`)
 
 Node yang bisa diedit:
@@ -256,7 +269,7 @@ Inspector root **MinigameRunner**:
 | `base_speed`, `max_speed_bonus` | Kecepatan lari awal dan tambahannya. |
 | `parallax_factors` | Kecepatan gulir tiap lapisan `Parallax`, sebagai pecahan dari kecepatan lari (default BG_Decor 0.12, Middle_Decor 0.30, Foreground 0.55). Latar berhenti saat Jeda, game over, selesai, dan kartu Freeze. |
 | `tiger_creep_base`, `tiger_creep_bonus` | Kecepatan harimau mendekat. |
-| `jump_velocity` | Kekuatan lompat (makin negatif makin tinggi). |
+| `jump_velocity` | Kekuatan lompat (makin negatif makin tinggi). Bawaan = konstanta `RUNNER_JUMP_VELOCITY` (-430), sengaja tidak ikut lompatan explore Binar 1.5x supaya jarak rintangan tersempit tetap bisa dilompati (alasan di komentar script). |
 
 ## 6. Mini-game Api (`scenes/minigame_fire.tscn`)
 
