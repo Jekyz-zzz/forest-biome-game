@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://blcr4pxcsjijt"
-path="res://.godot/imported/Kavoon-Regular.ttf-6b35aaf661c630fa3f3952f730692af3.fontdata"
+uid="uid://cplgoehfpgqji"
+path="res://.godot/imported/zt_nature_medium.ttf-1af4de6d9b5f4510ae3cb664972a3a36.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Kavoon-Regular.ttf"
-dest_files=["res://.godot/imported/Kavoon-Regular.ttf-6b35aaf661c630fa3f3952f730692af3.fontdata"]
+source_file="res://assets/fonts/zt_nature_medium.ttf"
+dest_files=["res://.godot/imported/zt_nature_medium.ttf-1af4de6d9b5f4510ae3cb664972a3a36.fontdata"]
 
 [params]
 

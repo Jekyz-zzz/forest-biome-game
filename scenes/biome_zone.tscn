@@ -49,6 +49,7 @@ theme_override_constants/separation = 4
 [node name="Title" type="Label" parent="Content"]
 layout_mode = 2
 mouse_filter = 2
+theme_type_variation = &"TitleLabel"
 theme_override_colors/font_color = Color(0.949, 0.918, 0.847, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
 theme_override_constants/outline_size = 4
@@ -112,6 +113,7 @@ script = ExtResource("2_lock")
 [node name="LockLabel" type="Label" parent="LockOverlay/VBox"]
 layout_mode = 2
 mouse_filter = 2
+theme_type_variation = &"TitleLabel"
 theme_override_colors/font_color = Color(0.949, 0.918, 0.847, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.7)
 theme_override_constants/outline_size = 4

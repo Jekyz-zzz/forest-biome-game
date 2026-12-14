@@ -2,11 +2,9 @@ extends Control
 ## Menu utama: latar hutan + papan penunjuk arah dengan tombol
 ## PLAY / SETTING / EXIT di sisi kanan.
 ##
-## Font tombol memakai assets/fonts/MagicSound.ttf.
+## Font tombol = font judul dari theme (Hey Comic, assets/ui_theme.tres).
 ## Tombol diberi efek hover: membesar, menyala, dan bergoyang halus.
 ## Ganti gambar latar lewat node "Background" di scenes/main_menu.tscn.
-
-const MENU_FONT_PATH := "res://assets/fonts/MagicSound.ttf"
 
 const INK := Color("4a2a10")
 const INK_HOVER := Color("5c3616")
@@ -14,9 +12,12 @@ const INK_PRESSED := Color("38200c")
 const CREAM_OUTLINE := Color("f5e6b8")
 const SHADOW := Color(0.15, 0.08, 0.02, 0.55)
 
-## Ukuran font teks papan, seragam untuk PLAY/SETTING/EXIT. 12 dipilih agar
-## "SETTING" (~102 px) muat di badan papan (~120 px) dengan margin.
-const PLANK_FONT_SIZE := 12
+## Ukuran font teks papan, seragam untuk PLAY/SETTING/EXIT. Dipilih agar
+## "SETTING" muat di badan papan (~120 px) dengan margin.
+const PLANK_FONT_SIZE := 24
+## Ukuran font tombol KREDIT dan judul popup (MULAI BARU?, KREDIT).
+const CREDITS_FONT_SIZE := 24
+const POPUP_TITLE_FONT_SIZE := 28
 
 @onready var _background: TextureRect = $Background
 @onready var _play_button: Button = $Planks/PlayButton
@@ -24,14 +25,11 @@ const PLANK_FONT_SIZE := 12
 @onready var _exit_button: Button = $Planks/ExitButton
 @onready var _credits_button: Button = $CreditsButton
 
-var _menu_font: Font
-
 
 func _ready() -> void:
 	GameState.apply_menu_window()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	_menu_font = load(MENU_FONT_PATH) as Font
 	_background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 	_style_plank(_play_button, _on_start)
@@ -48,8 +46,6 @@ func _style_plank(b: Button, action: Callable) -> void:
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.set_meta("base_rotation", b.rotation)
 
-	if _menu_font != null:
-		b.add_theme_font_override("font", _menu_font)
 	b.add_theme_font_size_override("font_size", PLANK_FONT_SIZE)
 	b.add_theme_color_override("font_color", INK)
 	b.add_theme_color_override("font_hover_color", INK_HOVER)
@@ -83,9 +79,7 @@ func _style_credits(b: Button) -> void:
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	if _menu_font != null:
-		b.add_theme_font_override("font", _menu_font)
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", CREDITS_FONT_SIZE)
 	b.add_theme_color_override("font_color", CREAM_OUTLINE)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color("d9c88f"))
@@ -274,7 +268,7 @@ func _open_credits() -> void:
 		14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER
 	))
 	v.add_child(UI.label(
-		"Font menu: Magic Sound.",
+		"Font: Hey Comic (Khurasan) dan ZT Nature (Zelowtype).",
 		12, Color(0.85, 0.9, 0.82, 0.8), HORIZONTAL_ALIGNMENT_CENTER
 	))
 
@@ -284,10 +278,8 @@ func _open_credits() -> void:
 
 
 func _popup_title(text: String) -> Label:
-	var l := UI.label(text, 22, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
-	if _menu_font != null:
-		l.add_theme_font_override("font", _menu_font)
-	l.add_theme_font_size_override("font_size", 24)
+	var l := UI.label(text, POPUP_TITLE_FONT_SIZE, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+	l.theme_type_variation = &"TitleLabel"  # font judul (Hey Comic)
 	l.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.06, 0.9))
 	l.add_theme_constant_override("outline_size", 6)
 	return l

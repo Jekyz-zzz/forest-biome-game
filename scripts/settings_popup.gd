@@ -5,13 +5,13 @@ extends Control
 ## dirinya sendiri saat tombol Tutup ditekan.
 ##
 ## Popup memakai theme global (assets/ui_theme.tres) secara eksplisit,
-## supaya tampilannya sama persis di scene yang punya theme sendiri
-## (mis. peta yang memakai font Kavoon).
+## supaya tampilannya sama persis walau scene induknya punya theme sendiri.
+## Judul memakai font judul (Hey Comic); label status memakai font teks.
 
 const SCENE_PATH := "res://scenes/settings_popup.tscn"
 const THEME_PATH := "res://assets/ui_theme.tres"
-## Font judul dan label status (sama dengan papan menu utama).
-const TITLE_FONT_PATH := "res://assets/fonts/MagicSound.ttf"
+## Ukuran font judul PENGATURAN.
+const TITLE_FONT_SIZE := 28
 
 ## Ikon pengaturan suara: [nyala (tanpa coret), mati (dicoret)].
 const SOUND_ICONS := {
@@ -22,8 +22,6 @@ const SOUND_ICONS := {
 const SOUND_ICON_SIZE := Vector2(36, 36)
 ## Ikon "mati" sedikit diredupkan; penanda utamanya gambar coret.
 const ICON_OFF_TINT := Color(1, 1, 1, 0.75)
-
-var _title_font: Font
 
 
 ## Buat popup dan tambahkan ke `parent` (mis. root menu, atau Overlay peta).
@@ -37,7 +35,6 @@ func _ready() -> void:
 	theme = load(THEME_PATH) as Theme
 	UI.full_rect(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE  # klik ditahan oleh Dim
-	_title_font = load(TITLE_FONT_PATH) as Font
 	_build()
 	AudioManager.play_sfx(&"ui_modal")
 
@@ -61,10 +58,8 @@ func _build() -> void:
 
 
 func _title(text: String) -> Label:
-	var l := UI.label(text, 22, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
-	if _title_font != null:
-		l.add_theme_font_override("font", _title_font)
-	l.add_theme_font_size_override("font_size", 24)
+	var l := UI.label(text, TITLE_FONT_SIZE, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+	l.theme_type_variation = &"TitleLabel"  # font judul (Hey Comic)
 	l.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.06, 0.9))
 	l.add_theme_constant_override("outline_size", 6)
 	return l
@@ -88,8 +83,6 @@ func _make_toggle(text: String, key: String) -> Control:
 	row.add_child(icon)
 
 	var status := UI.label("", 16, UI.CREAM)
-	if _title_font != null:
-		status.add_theme_font_override("font", _title_font)
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_child(status)
