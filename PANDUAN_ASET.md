@@ -133,7 +133,7 @@ Catatan:
     memakai `assets/placeholders/zone_mangrove.png`; setelah file ada, ganti juga `"zone_icon"`
     mangrove di `biome_data.gd`);
   - sprite kuis `assets/sprites/plants/bakau_merah.png`, `assets/sprites/animals/bekantan.png`,
-    `assets/sprites/plants/api_api.png` (kartu jawaban menampilkan "?" sampai ada);
+    `assets/sprites/plants/api_api.png` (kartu jawaban memakai ikon zona sampai ada);
   - papan penanda, latar (parallax), tanah, objek explore, dan mini-game sampah.
 - Ikon gembok ada di node `LockOverlay/LockIcon`.
 - **Dua keadaan peta:** awalnya gersang (`island_tandus.png`). Peta baru mulai
@@ -379,6 +379,16 @@ Mengikuti desain `docs/mockups/quiz_intro.png`, `quiz_soal.png`, `quiz_benar.png
 Semua panel, warna, dan teks dibuat lewat kode (tidak ada gambar UI khusus kuis); latar =
 `result_bg.png` (node `Background` di `quiz.tscn`, tanpa digelapkan).
 
+- **Bank soal dan undian:** soal di `scripts/biome_data.gd` (`"quiz"`): Hutan Hujan dan Sabana
+  10 soal, Mangrove 5. Setiap kuis dimulai (termasuk "Ulangi Kuis"), `draw_questions()` di
+  `quiz.gd` mengambil **5 soal acak** dengan urutan acak dan **mengacak isi pilihan A-D** (huruf
+  tetap berurutan; `"answer"` ikut dipindah). Soal yang mirip, atau yang teksnya menyebut jawaban
+  soal lain, didaftarkan di `"quiz_exclusive_pairs"` per biome (pasangan **nomor soal**, 1 = soal
+  pertama) dan tidak pernah keluar bersamaan. Menambah/mengubah soal: edit `biome_data.gd`, lalu
+  jalankan `tools/test_quiz_acak.tscn` (target `kuis acak: masalah: 0`; mengecek undian 1000x,
+  sebaran kemunculan tiap soal 25-75%, dan undian tidak pernah gagal mengambil 5 soal). Opsi
+  `-- --soal=<path>` mencocokkan bank dengan dokumen soal tim (format `soal_kuis.txt`: "N. soal",
+  "A. .. · B. .. · C. .. · D. ..", "Jawaban: X", penjelasan, baris "Pasangan ...").
 - **Intro:** judul putih bergaris tepi hijau tua (Hey Comic), kartu putih "5 soal singkat"
   (ZT Nature Black), tombol hijau tua "Mulai Kuis" dan "Kembali ke Peta".
 - **Soal:** papan hijau tua "Kuis [nama biome]" + "Soal n dari 5"; panel hijau limau berisi ikon
@@ -399,10 +409,11 @@ Semua panel, warna, dan teks dibuat lewat kode (tidak ada gambar UI khusus kuis)
 | Kunci | Tampil di | Isi |
 | --- | --- | --- |
 | `"zone_icon"` (per biome) | layar soal, semua soal biome itu (supaya tidak membocorkan jawaban); kartu untuk soal umum | `map/zones/zone_hujan.png`, `zone_sabana.png`; Mangrove sementara `placeholders/zone_mangrove.png` |
-| `"image"` (per soal) | kartu jawaban | sprite objek; kosong = soal umum (cuaca, lokasi, manfaat) |
+| `"image"` (per soal) | kartu jawaban | sprite objek; kosong = soal umum (cuaca, lokasi, manfaat): kartu memakai ikon zona |
 
-File yang belum ada tampil sebagai kotak "?" (tidak menulis nama objek). **Taruh file dengan nama
-berikut dan gambar langsung muncul**, tanpa ubah kode:
+Gambar objek yang filenya belum ada: kartu memakai **ikon zona biome**, sama seperti soal umum
+(tidak menampilkan "?" dan tidak menulis nama objek). **Taruh file dengan nama berikut dan gambar
+langsung muncul**, tanpa ubah kode:
 
 | File yang ditunggu | Soal |
 | --- | --- |
@@ -411,9 +422,11 @@ berikut dan gambar langsung muncul**, tanpa ubah kode:
 Sprite kuis Mangrove (bakau merah, bekantan, api-api) dan ikon zona Mangrove **ditunda** karena
 Mangrove sengaja dikunci; nama file-nya ada di §3 Peta, catatan "Ditunda: Mangrove sengaja dikunci".
 
-- Cek tampilan: `tools/screenshot_quiz.tscn` (cek layout 15 soal x layar soal, kartu benar, kartu
-  salah, Lewati; target `masalah layout: 0`). Hasil `quiz_intro`, `quiz_soal_<biome>`,
-  `quiz_benar`, `quiz_salah`, `quiz_lewati`, `quiz_score_0..5`.
+- Cek tampilan: `tools/screenshot_quiz.tscn` (cek layout semua soal bank x 3 susunan baris grid
+  2x2, karena pilihan diacak, ditambah kartu benar, kartu salah, Lewati; target `masalah layout: 0`).
+  Hasil `quiz_intro`, `quiz_soal_<biome>` (susunan tertinggi), `quiz_terpanjang`,
+  `quiz_kartu_terpanjang`, `quiz_baru_<biome>_<n>_soal/_kartu`, `quiz_benar`, `quiz_salah`,
+  `quiz_lewati`, `quiz_score_0..5`.
 
 ### Toko kios (`scripts/shop.gd`, `scripts/shop_item.gd`)
 

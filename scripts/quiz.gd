@@ -1,5 +1,7 @@
 extends Control
-## Kuis pilihan ganda 5 soal per bioma, 4 pilihan (A-D) per soal.
+## Kuis pilihan ganda: 5 soal diambil acak dari bank soal bioma (BiomeData "quiz",
+## Hutan Hujan dan Sabana 10 soal), 4 pilihan (A-D) per soal dengan isi diacak.
+## Undian ulang setiap kuis dimulai, termasuk "Ulangi Kuis" (draw_questions()).
 ## Alur: intro -> soal -> kartu jawaban (benar/salah + penjelasan) -> "Lanjut"
 ## -> ... -> skor (ResultBoard) -> peta. "Lewati" dihitung sebagai jawaban salah.
 ##
@@ -8,6 +10,8 @@ extends Control
 ## kode; latar = assets/ui/results/result_bg.png (node Background di quiz.tscn).
 
 const LETTERS := ["A", "B", "C", "D"]
+## Jumlah soal per kuis. Aturan bintang (STAR_THRESHOLDS) dihitung dari jumlah ini.
+const QUESTIONS_PER_QUIZ := 5
 
 # ----------------------------------------------------------------- warna --
 ## Palet diambil dari mockup (sampling warna gambar).
@@ -67,6 +71,8 @@ const CARD_BUTTON_H := 33.0
 
 var biome_id := "hujan"
 var biome: Dictionary
+## Soal kuis yang sedang berjalan: hasil draw_questions() (salinan, pilihan sudah
+## diacak). Kosong sampai _start_quiz().
 var _questions: Array = []
 var _index := 0
 var _correct := 0
@@ -86,7 +92,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	biome_id = GameState.current_biome
 	biome = BiomeData.get_biome(biome_id)
-	_questions = biome["quiz"]
 
 	_content = CenterContainer.new()
 	UI.full_rect(_content)
@@ -133,7 +138,8 @@ func _show_intro() -> void:
 	var cv := UI.vbox(7)
 	card.add_child(cv)
 	var count := UI.label(
-		"%d soal singkat" % _questions.size(), 18, COLOR_DARK_GREEN, HORIZONTAL_ALIGNMENT_CENTER
+		"%d soal singkat" % mini(QUESTIONS_PER_QUIZ, (biome["quiz"] as Array).size()),
+		18, COLOR_DARK_GREEN, HORIZONTAL_ALIGNMENT_CENTER
 	)
 	count.theme_type_variation = &"BoldLabel"
 	cv.add_child(count)
@@ -149,7 +155,9 @@ func _show_intro() -> void:
 	_reveal(v)
 
 
+## "Mulai Kuis" dan "Ulangi Kuis": soal dan isi pilihan diundi ulang.
 func _start_quiz() -> void:
+	_questions = draw_questions(biome)
 	_index = 0
 	_correct = 0
 	_locked = false
@@ -189,7 +197,8 @@ func _show_question() -> void:
 	var inner_w := PANEL_W - 2.0 * PANEL_PAD
 	v.add_child(UI.label(String(q["q"]), 14, COLOR_TEXT_DARK, HORIZONTAL_ALIGNMENT_CENTER, int(inner_w)))
 
-	# 4 pilihan dalam grid 2x2, urutan A-D sesuai data.
+	# 4 pilihan dalam grid 2x2. Huruf A-D tetap berurutan; isinya sudah diacak
+	# oleh draw_questions(), jadi "answer" menunjuk posisi di layar.
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", int(OPTION_GAP))
@@ -393,8 +402,10 @@ func _show_card(chosen: int) -> void:
 	image_box.custom_minimum_size = Vector2(CARD_IMAGE, CARD_IMAGE)
 	image_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	image_box.add_theme_stylebox_override("panel", _box(Color(1, 1, 1, 0.55), 8, 3.0, false))
+	# Soal umum ("image" kosong) dan gambar objek yang filenya belum ada (mis.
+	# menunggu desainer) memakai ikon zona bioma. Begitu file ada, langsung dipakai.
 	var image_path := String(q.get("image", ""))
-	if image_path == "":
+	if image_path == "" or not ResourceLoader.exists(image_path):
 		image_path = String(biome.get("zone_icon", ""))
 	image_box.add_child(_image(image_path, style["title"]))
 	body.add_child(image_box)
@@ -443,9 +454,96 @@ func _answer_line(lead: String, answer: String, style: Dictionary, width: float)
 	return r
 
 
+# ------------------------------------------------------------ undian soal --
+
+## Ambil soal untuk satu kuis dari bank soal bioma (`data` = BiomeData.get_biome()):
+## - `count` soal berbeda dengan urutan acak;
+## - pasangan di "quiz_exclusive_pairs" tidak pernah keluar bersamaan;
+## - isi pilihan tiap soal diacak (huruf A-D tetap berurutan di layar).
+## Caranya: urutan bank soal diacak, lalu soal diambil dari depan satu per satu;
+## soal yang pasangannya sudah terambil dilewati. Hasilnya salinan (data
+## BiomeData tidak berubah) dengan "answer" yang sudah menunjuk posisi baru
+## jawaban benar. `rng` untuk tes (hasil bisa diulang); kosong = acak biasa.
+static func draw_questions(data: Dictionary, count := QUESTIONS_PER_QUIZ,
+		rng: RandomNumberGenerator = null) -> Array:
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var bank: Array = data.get("quiz", [])
+	var partners := exclusive_partners(data)
+	var picked: Array[int] = []
+	for i in shuffled_order(bank.size(), rng):
+		if picked.size() >= count:
+			break
+		var clash := false
+		for other in partners[i]:
+			if other in picked:
+				clash = true
+				break
+		if not clash:
+			picked.append(i)
+	if picked.size() < mini(count, bank.size()):
+		push_warning("Kuis %s: hanya %d dari %d soal bisa diambil, cek quiz_exclusive_pairs." % [
+			data.get("name", "?"), picked.size(), count])
+
+	var out := []
+	for i in picked:
+		var q: Dictionary = bank[i]
+		out.append(arrange_question(q, i, shuffled_order((q["options"] as Array).size(), rng)))
+	return out
+
+
+## Pasangan terlarang per soal: hasil[i] = indeks (0-based) soal yang tidak boleh
+## keluar bersama soal i. Data memakai nomor soal (1 = soal pertama).
+static func exclusive_partners(data: Dictionary) -> Array:
+	var n := (data.get("quiz", []) as Array).size()
+	var partners := []
+	for i in n:
+		partners.append([])
+	for pair in data.get("quiz_exclusive_pairs", []):
+		var a := int(pair[0]) - 1
+		var b := int(pair[1]) - 1
+		if a < 0 or b < 0 or a >= n or b >= n or a == b:
+			push_warning("quiz_exclusive_pairs %s tidak valid (bank %d soal)." % [pair, n])
+			continue
+		partners[a].append(b)
+		partners[b].append(a)
+	return partners
+
+
+## Salinan soal dengan pilihan disusun menurut `order`: order[k] = indeks pilihan
+## di data yang tampil di posisi k (0 = A). "answer" ikut dipindah supaya tetap
+## menunjuk teks jawaban yang benar; "bank_index" = posisi soal di bank (0-based).
+static func arrange_question(q: Dictionary, bank_index: int, order: Array) -> Dictionary:
+	var out := {}
+	for key in q:
+		out[key] = q[key]
+	var source: Array = q["options"]
+	var options := []
+	for k in order:
+		options.append(source[k])
+	out["options"] = options
+	out["answer"] = order.find(int(q["answer"]))
+	out["bank_index"] = bank_index
+	return out
+
+
+## Urutan 0..n-1 yang diacak (Fisher-Yates) dengan `rng`.
+static func shuffled_order(n: int, rng: RandomNumberGenerator) -> Array:
+	var order := range(n)
+	for i in range(n - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = order[i]
+		order[i] = order[j]
+		order[j] = tmp
+	return order
+
+
 # ------------------------------------------------------------- pembantu --
 
-## Gambar dari path (dijaga rasionya). File yang belum ada = placeholder "?".
+## Gambar dari path (dijaga rasionya). File yang tidak ada = placeholder "?"
+## (kartu jawaban sudah beralih ke ikon zona lebih dulu; "?" hanya bila ikon
+## zona pun tidak ada).
 func _image(path: String, mark_color: Color) -> Control:
 	if path != "" and ResourceLoader.exists(path):
 		var r := TextureRect.new()
