@@ -336,7 +336,7 @@ offset_right = 391.0
 offset_bottom = 140.0
 mouse_default_cursor_shape = 2
 flat = true
-zone_title = ""
+zone_title = "Hutan Hujan Tropis"
 accent = Color(0.4, 0.7333, 0.4157, 1)
 art = ExtResource("5_hujan")
 
@@ -349,7 +349,7 @@ offset_bottom = 287.0
 mouse_default_cursor_shape = 2
 flat = true
 biome_id = "sabana"
-zone_title = ""
+zone_title = "Hutan Sabana"
 accent = Color(0.902, 0.7647, 0.3608, 1)
 art = ExtResource("6_sabana")
 
@@ -363,7 +363,7 @@ offset_bottom = 317.0
 mouse_default_cursor_shape = 2
 flat = true
 biome_id = "mangrove"
-zone_title = ""
+zone_title = "Hutan Bakau"
 accent = Color(0.4941, 0.7843, 0.6627, 1)
 art = ExtResource("7_mangrove")
 locked_art = ExtResource("14_mlock")
@@ -436,6 +436,29 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("20_gear")
+
+[node name="MainMenuButton" type="Button" parent="TopBar"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 4.0
+offset_right = 80.0
+offset_bottom = 66.0
+pivot_offset = Vector2(36, 31)
+tooltip_text = "Menu Utama"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="HomeIcon" type="Control" parent="TopBar/MainMenuButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("20_gear")
+symbol = 1
 
 [node name="Overlay" type="Control" parent="." unique_id=334917725]
 layout_mode = 1

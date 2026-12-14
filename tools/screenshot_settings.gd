@@ -108,7 +108,8 @@ func _case_main_menu() -> void:
 	await _settle()
 	if _closed_count != before:
 		_fail("menu utama: klik di papan nama / dahan menutup popup")
-	await _click_at(Vector2(620, 440))
+	# Pojok kanan bawah layar menu (kini 640x360, sama dengan layar lain).
+	await _click_at(Vector2(620, 345))
 	await _settle()
 	_expect_closed("menu utama: klik di luar papan", before + 1)
 	# Tombol X juga menutup di menu utama.

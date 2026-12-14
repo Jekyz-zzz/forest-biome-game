@@ -7,9 +7,8 @@ const SAVE_PATH := "user://kebangkitan_save.json"
 const UI_THEME_PATH := "res://assets/ui_theme.tres"
 const WINDOWED_SIZE := Vector2i(1440, 810)
 
-## Menu utama memakai rasio gambar latar (45:32) supaya tidak ter-crop.
-const MENU_WINDOW_SIZE := Vector2i(1350, 960)
-const MENU_CONTENT_SIZE := Vector2i(640, 455)
+## Semua layar, termasuk menu utama, memakai area desain 640x360 (16:9) dan
+## jendela 1440x810. Latar menu utama (45:32) diskalakan "cover" di main_menu.tscn.
 const GAME_CONTENT_SIZE := Vector2i(640, 360)
 
 ## Font drop-in: taruh file dengan salah satu nama ini di assets/fonts/
@@ -173,19 +172,15 @@ func _apply_window_size(target: Vector2i) -> void:
 	_center_window()
 
 
-## Panggil saat masuk menu utama: rasio jendela mengikuti gambar latar.
+## Panggil saat masuk menu utama. Dulu menu memakai jendela 1350x960 (area
+## 640x455); kini sama persis dengan gameplay (16:9), jadi ukuran tampil tidak
+## berubah saat pindah menu utama <-> intro / peta. Nama fungsi dipertahankan
+## untuk pemanggil lama (main_menu.gd, tools/screenshot_settings.gd).
 func apply_menu_window() -> void:
-	_windowed_size = MENU_WINDOW_SIZE
-	var w := get_window()
-	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-	w.content_scale_size = MENU_CONTENT_SIZE
-	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	w.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
-	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
-		_apply_window_size(MENU_WINDOW_SIZE)
+	apply_game_window()
 
 
-## Panggil saat masuk scene gameplay: kembali ke rasio 16:9.
+## Panggil saat masuk scene gameplay: area desain 640x360 (16:9).
 func apply_game_window() -> void:
 	_windowed_size = WINDOWED_SIZE
 	var w := get_window()

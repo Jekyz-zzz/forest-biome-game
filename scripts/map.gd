@@ -30,10 +30,21 @@ extends Control
 ## Ikon gear digambar oleh child GearIcon (otomatis memakai
 ## assets/ui/buttons/btn_setting.png kalau file itu ada).
 @onready var _setting_button: Button = $TopBar/SettingButton
+## Tombol ikon rumah "Menu Utama" di pojok kiri atas: cermin tombol gerigi
+## (ukuran, jarak tepi, dan gaya sama; ikon digambar child HomeIcon, script
+## GearIcon dengan symbol = HOME). Konfirmasi Ya / Batal lewat ConfirmPopup.
+@onready var _main_menu_button: Button = $TopBar/MainMenuButton
 @onready var _zones_root: Control = $Zones
 @onready var _overlay: Control = $Overlay
 
 var _zone_nodes: Dictionary = {}
+## Popup konfirmasi "Menu Utama" (null bila tertutup).
+var _confirm_popup: Control
+
+## Pesan konfirmasi kembali ke menu utama. Progres peta selalu tersimpan
+## (GameState menyimpan tiap ada perubahan), jadi berbeda dengan
+## ConfirmPopup.LEAVE_MESSAGE di menu Jeda.
+const MAIN_MENU_MESSAGE := "Kembali ke menu utama? Progresmu sudah tersimpan."
 
 ## Alpha island_hijau untuk tahap peta 0, 1, 2, 3.
 ## Tahap 0 = gersang. Tahap 1 baru aktif setelah pemain membeli bibit DAN
@@ -58,6 +69,8 @@ func _ready() -> void:
 	_shop_button.pressed.connect(_on_shop_pressed)
 	_style_icon_button(_setting_button)
 	_setting_button.pressed.connect(_open_settings)
+	_style_icon_button(_main_menu_button)
+	_main_menu_button.pressed.connect(_confirm_main_menu)
 
 	_collect_zones()
 	_refresh_zone_status()
@@ -185,6 +198,20 @@ func _on_shop_pressed() -> void:
 ## Popup pengaturan bersama (sama dengan menu utama), di atas semua node peta.
 func _open_settings() -> SettingsPopup:
 	return SettingsPopup.open(_overlay)
+
+
+## Tombol rumah "Menu Utama": konfirmasi Ya / Batal yang sama dengan menu Jeda.
+func _confirm_main_menu() -> void:
+	if _confirm_popup != null and is_instance_valid(_confirm_popup):
+		return
+	_confirm_popup = ConfirmPopup.open(_overlay, MAIN_MENU_MESSAGE, _go_to_main_menu)
+
+
+## Simpan sekali lagi (pengaman; progres sudah tersimpan tiap berubah), lalu
+## ke menu utama lewat fade yang sama dengan menu Jeda.
+func _go_to_main_menu() -> void:
+	GameState.save_game()
+	GameState.go_to_main_menu()
 
 
 # ------------------------------------------------------------ tombol ikon --

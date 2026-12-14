@@ -1,8 +1,9 @@
 class_name ConfirmPopup
 extends RefCounted
 ## Popup konfirmasi Ya / Batal yang dipakai bersama oleh menu Jeda
-## (explore dan semua mini-game) untuk "Keluar ke Peta" dan "Menu Utama".
-## Satu fungsi untuk semua supaya tampilannya pasti seragam.
+## (explore dan semua mini-game) untuk "Keluar ke Peta" dan "Menu Utama",
+## ikon Ulangi di HUD (RetryButton.CONFIRM_MESSAGE), dan tombol "Menu Utama"
+## di peta (map.gd). Satu fungsi untuk semua supaya tampilannya pasti seragam.
 
 ## Teks konfirmasi keluar (sesuai storyboard).
 const LEAVE_MESSAGE := "Kalau keluar sekarang, progres game ini tidak tersimpan. Yakin?"

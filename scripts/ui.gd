@@ -129,6 +129,25 @@ static func button(text: String, font_size := 16, min_size := Vector2(140, 40)) 
 	return style_button(b, font_size)
 
 
+## Tombol gambar persegi berukuran side x side (gambar mengisi kotak, rasio
+## dijaga): membesar halus saat hover (sama seperti tombol papan kayu) dan
+## sedikit gelap saat ditekan. Dipakai tombol papan hasil (ResultBoard) dan ikon
+## Ulangi di HUD. Suara klik dipasang otomatis oleh AudioManager.
+static func image_button(texture: Texture2D, side: float, tip := "") -> TextureButton:
+	var b := TextureButton.new()
+	b.texture_normal = texture
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	# Gambar beresolusi tinggi diperkecil: filter halus (bawaan proyek Nearest).
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	b.size = Vector2(side, side)
+	b.tooltip_text = tip
+	b.button_down.connect(func() -> void: b.modulate = Color(0.85, 0.85, 0.85))
+	b.button_up.connect(func() -> void: b.modulate = Color.WHITE)
+	add_hover_motion(b)
+	return b
+
+
 static func flat(bg: Color, radius := 10) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
