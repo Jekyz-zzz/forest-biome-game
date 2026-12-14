@@ -20,6 +20,8 @@ const QUESTION_MARK_SIZE := 30.0
 
 ## Jarak ujung ekor gelembung bicara di atas sisi atas objek.
 const BUBBLE_TIP_GAP := 4.0
+## Jarak minimal sisi bawah gelembung di atas kepala Binar (saat berdiri).
+const BUBBLE_HEAD_GAP := 6.0
 
 ## Kecepatan gulir tiap lapisan latar Sabana (01 paling belakang, 05 paling depan).
 ## Nilai = pecahan gerak kamera. Dibatasi <= 0.20 supaya dua salinan lapisan
@@ -637,7 +639,13 @@ func _update_bubble_position() -> void:
 		return
 	if _bubble_object < 0 or _bubble_object >= _object_tips.size():
 		return
-	_bubble.point_at(get_viewport().get_canvas_transform() * _object_tips[_bubble_object])
+	# Gelembung tidak boleh menutupi kepala Binar (objek pendek seperti
+	# Rafflesia lebih rendah dari Binar 1.5x). Dipakai tinggi kepala saat
+	# berdiri, jadi gelembung tidak ikut naik-turun saat Binar melompat.
+	var xf := get_viewport().get_canvas_transform()
+	var head_y := GROUND_TOP - _player.body_size().y - BUBBLE_HEAD_GAP
+	var max_bottom := (xf * Vector2(0.0, head_y)).y
+	_bubble.point_at(xf * _object_tips[_bubble_object], max_bottom)
 
 
 func _refresh_bubbles() -> void:
