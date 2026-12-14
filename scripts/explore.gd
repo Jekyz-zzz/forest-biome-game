@@ -3,15 +3,41 @@ extends Node2D
 ## Berjalan kiri/kanan, 3 activation box berisi dialog edukasi,
 ## lalu gerbang di ujung kanan -> briefing -> mini-game.
 ##
-## Semua latar, dekorasi, objek, dan gerbang adalah node ColorRect
-## di scenes/explore.tscn (di bawah "Placeholders") sehingga bisa
+## Semua latar, dekorasi, objek, dan gerbang adalah node di
+## scenes/explore.tscn (di bawah "Placeholders") sehingga bisa
 ## digeser, diubah ukurannya, dan diganti gambarnya di editor Godot.
 ## Objek tiap bioma ada di Placeholders/Props/Hujan, Sabana, dan Mangrove;
 ## saat bermain hanya grup bioma aktif yang ditampilkan.
+## Gerbang = Placeholders/Gate: gapura batu (ArtSprite) dengan cahaya (Glow)
+## di belakangnya; titik node = tengah lubang di permukaan tanah.
 
 const LEVEL_LENGTH := 3400.0
 const GROUND_TOP := 324.0
 const GATE_X := 3120.0
+
+## Warna (modulate) gambar gapura per biome. Putih = warna asli gambar.
+## Sabana sementara memakai gapura yang sama dengan warna lebih hangat dan
+## kering; kalau nanti ada aset gapura Sabana sendiri, ganti jadi Color.WHITE.
+const GATE_TINTS := {
+	"hujan": Color.WHITE,
+	"sabana": Color("#E8D9A8"),
+	"mangrove": Color.WHITE,
+}
+## Denyut cahaya di lubang gapura: alpha naik-turun di antara dua nilai ini,
+## tiap arah GATE_GLOW_PULSE_SEC detik.
+const GATE_GLOW_ALPHA_MIN := 0.45
+const GATE_GLOW_ALPHA_MAX := 1.0
+const GATE_GLOW_PULSE_SEC := 1.6
+
+## Jarak (px dunia) yang dipotong dari ujung kiri dan kanan level untuk batas
+## kamera, per biome: [kiri, kanan]. Tanah Hutan Hujan punya sisi hitam di dalam
+## gambarnya sendiri (ground_hujan_left.png 63 kolom pertama, ground_hujan_right.png
+## 64 kolom terakhir; x skala node GroundArt/Hujan 0.110279 = ±7 px), jadi kamera
+## berhenti sebelum sisi itu. Tembok kiri (LeftWall) ikut digeser sejauh batas
+## kiri supaya Binar tidak terpotong tepi layar. Biome lain: [0, 0].
+const CAMERA_EDGE_INSET := {
+	"hujan": [7, 8],
+}
 
 ## Tanda tanya di atas objek yang bisa diperiksa. Ganti file ini untuk memakai
 ## ikon lain; gambar otomatis dipusatkan dan diskalakan ke QUESTION_MARK_SIZE.
@@ -163,15 +189,19 @@ func _build_world() -> void:
 	_player.position = start.position if start != null else Vector2(100, GROUND_TOP - 40)
 	add_child(_player)
 
+	var inset: Array = CAMERA_EDGE_INSET.get(biome_id, [0, 0])
 	var cam := Camera2D.new()
-	cam.limit_left = 0
-	cam.limit_right = int(LEVEL_LENGTH)
+	cam.limit_left = int(inset[0])
+	cam.limit_right = int(LEVEL_LENGTH) - int(inset[1])
 	cam.limit_top = 0
 	cam.limit_bottom = 360
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 6.0
 	_player.add_child(cam)
 	cam.make_current()
+	var wall := get_node_or_null("LeftWall") as Node2D
+	if wall != null:
+		wall.position.x += float(inset[0])
 
 	# Hujan untuk hutan hujan (mengikuti layar).
 	if biome_id == "hujan":
@@ -428,14 +458,22 @@ func _build_gate() -> void:
 	if gate != null:
 		gate_pos = gate.position
 
-	var glow: ColorRect = null
+	# Warna gapura per biome (hanya gambar batu, bukan cahayanya).
+	var art: CanvasItem = null
+	var glow: CanvasItem = null
 	if gate != null:
-		glow = gate.get_node_or_null("Glow") as ColorRect
+		art = gate.get_node_or_null("ArtSprite") as CanvasItem
+		glow = gate.get_node_or_null("Glow") as CanvasItem
+	if art != null:
+		art.modulate = GATE_TINTS.get(biome_id, Color.WHITE)
+
+	# Cahaya hangat di dalam lubang gapura, berdenyut pelan.
 	if glow != null:
+		glow.modulate.a = GATE_GLOW_ALPHA_MAX
 		var tw := create_tween().set_loops()
 		tw.set_trans(Tween.TRANS_SINE)
-		tw.tween_property(glow, "modulate:a", 0.55, 1.0)
-		tw.tween_property(glow, "modulate:a", 1.0, 1.0)
+		tw.tween_property(glow, "modulate:a", GATE_GLOW_ALPHA_MIN, GATE_GLOW_PULSE_SEC)
+		tw.tween_property(glow, "modulate:a", GATE_GLOW_ALPHA_MAX, GATE_GLOW_PULSE_SEC)
 
 	var area := Area2D.new()
 	area.position = Vector2(gate_pos.x - 20, gate_pos.y - 90)

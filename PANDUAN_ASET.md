@@ -163,7 +163,7 @@ Semua latar, pohon, dan properti biome adalah node ColorRect di bawah
 | `Mist/Mist1..6` | Kabut tipis. |
 | `Decor/Decor01..14` | Pohon latar belakang (`Trunk`, `Canopy`, `Grass`). Satu set dipakai untuk semua biome dan di-tint otomatis. |
 | `Props/Hujan`, `Props/Sabana`, `Props/Mangrove` | Properti khas tiap biome. Hanya grup biome aktif yang ditampilkan. |
-| `Gate` | Gerbang akhir level: `Glow`, `PoleL`, `PoleR`. Posisi gerbang menentukan akhir level. |
+| `Gate` | Gerbang akhir level = gapura batu `ArtSprite` (`assets/sprites/explore/gate_finish.png`) dengan cahaya `Glow` di belakangnya. Titik node = tengah lubang di permukaan tanah; posisinya menentukan akhir level. Rincian di "Gapura akhir level" di bawah. |
 | `GroundCollision`, `LeftWall`, `PlayerStart` | Collision dan titik awal pemain. Aman digeser. |
 
 Catatan:
@@ -225,6 +225,13 @@ Catatan:
   `BRIEFING_BUTTON_SIZE` di `scripts/explore.gd`).
 - Panjang level dan posisi gerbang ada di konstanta `scripts/explore.gd`
   (`GATE_X`, panjang tanah). Kursor/tombol HUD tetap di layar.
+- Batas kamera per biome: `CAMERA_EDGE_INSET` di `scripts/explore.gd` = [kiri, kanan] px yang
+  dipotong dari ujung level (0..`LEVEL_LENGTH`). Hutan Hujan [7, 8]: `ground_hujan_left.png` dan
+  `ground_hujan_right.png` punya sisi tanah hitam ±7 px di ujungnya (63/64 kolom gambar x skala
+  0.110279), jadi kamera berhenti sebelum sisi itu. `LeftWall` ikut digeser sejauh batas kiri saat
+  game berjalan (di scene tetap x -16), jadi Binar berhenti tepat di tepi layar. Sabana/Mangrove
+  [0, 0]. Kalau gambar tanah diganti tanpa sisi hitam, set Hujan ke [0, 0]. Cek:
+  `screenshot_binar --only=tepi` (tepi layar tidak hitam, start tidak bergeser).
 
 ### Ukuran Binar (`scenes/player.tscn`, `scripts/player.gd`)
 - Satu angka: `VISUAL_SCALE` di `player.gd` (sekarang **1.5**; 1.0 = ukuran awal, tinggi 63 px).
@@ -237,7 +244,25 @@ Catatan:
 - Filter sprite dan bayangan: Linear + mipmap (`texture_filter = 4`, `.import` mipmap menyala),
   karena sprite 415x470 diperkecil jauh dan Nearest membuat garisnya bergerigi.
 - Gelembung info tidak pernah menutupi kepala Binar saat berdiri (`BUBBLE_HEAD_GAP` di `explore.gd`).
-- Cek: `tools/screenshot_binar.tscn` (`--only=filter,explore,runner`, target `binar: masalah: 0`).
+- Cek: `tools/screenshot_binar.tscn` (`--only=filter,explore,runner,gapura,tepi`, target `binar: masalah: 0`).
+
+### Gapura akhir level (`Placeholders/Gate`)
+- `Gate/ArtSprite`: Sprite2D `gate_finish.png` (1468x1226), skala **0.18** (tampil ±257x214 px),
+  filter Linear + mipmap (`texture_filter = 4`, `.import` mipmap menyala). `centered` mati dan
+  `offset = (-670, -1198)`: piksel gambar (670, 1198) = tengah lubang dan dasar batu, jatuh tepat di
+  titik node `Gate` (x = `GATE_X` 3120, y = tanah 324). Lubang ±128 px, ±32 px di atas kepala Binar
+  1,5x saat berdiri. Saat melompat kepala Binar lewat di depan batu atas (disengaja: gapura latar).
+- `Gate/Glow`: cahaya hangat di lubang = Sprite2D `GradientTexture2D` radial dengan
+  `CanvasItemMaterial` blend Add, di belakang `ArtSprite` (hanya terlihat lewat lubang). Denyut alpha
+  diatur `GATE_GLOW_ALPHA_MIN/MAX` dan `GATE_GLOW_PULSE_SEC` di `scripts/explore.gd`.
+- Binar selalu di depan gapura karena pemain ditambahkan setelah `Placeholders`.
+- Warna per biome: `GATE_TINTS` di `scripts/explore.gd` (Hujan putih = warna asli, Sabana `#E8D9A8`
+  lebih hangat/kering). **Gapura Sabana khusus masih menunggu desainer**: bila ada, ganti
+  `ArtSprite.texture` per biome di `_build_gate()` dan set warna Sabana ke `Color.WHITE`.
+- Ganti gambar dengan ukuran kanvas lain: atur ulang `offset` (titik tengah lubang + dasar batu dalam
+  piksel gambar) dan skala, lalu cek `screenshot_binar --only=gapura` (mengukur dasar, lubang, dan
+  tumpang-tindih HUD dari alpha gambar).
+- Area pemicu (70x200, dibuat di `_build_gate()`) tidak bergantung pada gambar; Binar terpicu di x≈3045.
 
 ## 5. Mini-game Hutan Hujan (`scenes/minigame_runner.tscn`)
 
