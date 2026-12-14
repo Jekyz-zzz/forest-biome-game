@@ -5,6 +5,17 @@ extends Control
 ## Font tombol = font judul dari theme (Hey Comic, assets/ui_theme.tres).
 ## Tombol diberi efek hover: membesar, menyala, dan bergoyang halus.
 ## Ganti gambar latar lewat node "Background" di scenes/main_menu.tscn.
+##
+## Area desain 640x360 (16:9), sama dengan layar lain. Latar 2880x2048 (45:32)
+## diskalakan "cover" selebar layar (640x455) dan digeser 65 px ke atas
+## (offset_top -65 di node Background): langit dipotong 65 px, rumput bawah
+## 30 px. Logo RIMBANA (y 104-210 di gambar skala 640) dan papan petunjuk
+## (sampai y 378) tetap utuh: logo 39 px dari tepi atas, papan EXIT 47 px dari
+## tepi bawah. 65 dipilih karena jatuh di celah antarburung (burung atas
+## berakhir di y ±64, burung besar kanan mulai y ±66), jadi tidak ada burung
+## yang terbelah di tepi atas. Papan PLAY/SETTING/EXIT ditulis di atas papan
+## gambar, jadi posisinya ikut geseran itu. Kalau gambar latar atau geserannya
+## diganti, geser juga ketiga tombol.
 
 const INK := Color("4a2a10")
 const INK_HOVER := Color("5c3616")

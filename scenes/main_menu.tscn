@@ -17,11 +17,14 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = -65.0
+offset_bottom = 30.111
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("2_bg")
 expand_mode = 1
+stretch_mode = 6
 
 [node name="Planks" type="Control" parent="." unique_id=1034309132]
 layout_mode = 1
@@ -35,9 +38,9 @@ mouse_filter = 2
 [node name="PlayButton" type="Button" parent="Planks" unique_id=1612245675]
 layout_mode = 0
 offset_left = 418.0
-offset_top = 194.0
+offset_top = 129.0
 offset_right = 581.0
-offset_bottom = 240.0
+offset_bottom = 175.0
 rotation = -0.173
 pivot_offset = Vector2(74, 23)
 focus_mode = 0
@@ -56,9 +59,9 @@ metadata/text_margin_right = 29.0
 [node name="SettingButton" type="Button" parent="Planks" unique_id=1648955525]
 layout_mode = 0
 offset_left = 413.0
-offset_top = 255.0
+offset_top = 190.0
 offset_right = 578.0
-offset_bottom = 303.0
+offset_bottom = 238.0
 rotation = -0.055
 pivot_offset = Vector2(76, 24)
 focus_mode = 0
@@ -77,9 +80,9 @@ metadata/text_margin_right = 27.0
 [node name="ExitButton" type="Button" parent="Planks" unique_id=307207077]
 layout_mode = 0
 offset_left = 404.0
-offset_top = 318.0
+offset_top = 253.0
 offset_right = 568.0
-offset_bottom = 366.0
+offset_bottom = 301.0
 rotation = -0.13
 pivot_offset = Vector2(86, 24)
 focus_mode = 0
@@ -98,9 +101,9 @@ metadata/text_margin_right = 17.0
 [node name="CreditsButton" type="Button" parent="." unique_id=10802656]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 412.0
+offset_top = 317.0
 offset_right = 136.0
-offset_bottom = 442.0
+offset_bottom = 347.0
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.9608, 0.902, 0.7216, 1)

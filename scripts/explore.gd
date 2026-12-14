@@ -85,6 +85,8 @@ var _pause_menu: Control
 var _settings_popup: SettingsPopup
 var _paused := false
 var _confirm_popup: Control
+## Ikon Ulangi di HUD (kiri tombol Jeda).
+var _retry_button: TextureButton
 ## true setelah pemain memilih keluar: jeda tidak bisa dibuka/tutup lagi
 ## selama fade pindah scene.
 var _leaving := false
@@ -463,6 +465,8 @@ func _build_hud() -> void:
 	pause_btn.size.y = hud_h
 	pause_btn.position = Vector2(630.0 - pause_btn.size.x, HUD_TOP)
 	pause_btn.pivot_offset = pause_btn.size / 2.0
+	# Ikon Ulangi di kiri Jeda, setinggi dan sejajar (scripts/retry_button.gd).
+	_retry_button = RetryButton.add_beside(_hud, pause_btn, _confirm_retry)
 
 	_hud.add_child(_build_coin_capsule(hud_h))
 	_build_name_banner(hud_h)
@@ -727,6 +731,11 @@ func _close_gate_popup(dim: CanvasItem, box: CanvasItem) -> void:
 
 # --------------------------------------------------------------- briefing --
 
+## Tombol briefing (Ganti Kartu, Mulai, Kembali): font dan ukuran minimum sama.
+const BRIEFING_BUTTON_FONT := 14
+const BRIEFING_BUTTON_SIZE := Vector2(150, 34)
+
+
 func _open_briefing() -> void:
 	var dim := UI.dim(Color(0, 0, 0, 0.78))
 	_hud.add_child(dim)
@@ -744,15 +753,17 @@ func _open_briefing() -> void:
 	_slot_label = UI.label(_slot_text(), 14, Color("ffe9a8"), HORIZONTAL_ALIGNMENT_CENTER, 420)
 	v.add_child(_slot_label)
 
-	var card_btn := UI.button("Ganti Kartu", 14, Vector2(150, 34))
+	# Ketiga tombol briefing setara: font dan tinggi sama (BRIEFING_BUTTON_*),
+	# lebar mengisi panel; gaya papan kayu + Hey Comic + hover/tekan dari theme.
+	var card_btn := UI.button("Ganti Kartu", BRIEFING_BUTTON_FONT, BRIEFING_BUTTON_SIZE)
 	card_btn.pressed.connect(_open_card_picker)
 	v.add_child(card_btn)
 
-	var start := UI.button("Mulai", 18, Vector2(160, 44))
+	var start := UI.button("Mulai", BRIEFING_BUTTON_FONT, BRIEFING_BUTTON_SIZE)
 	start.pressed.connect(_start_minigame)
 	v.add_child(start)
 
-	var back := UI.button("Kembali", 14, Vector2(120, 32))
+	var back := UI.button("Kembali", BRIEFING_BUTTON_FONT, BRIEFING_BUTTON_SIZE)
 	back.pressed.connect(_close_briefing.bind(dim, box))
 	v.add_child(back)
 
@@ -942,8 +953,17 @@ func _set_paused(paused: bool) -> void:
 		return
 	if paused and not _paused:
 		AudioManager.play_sfx(&"ui_popup")
-	# Voice over (objek, petunjuk, gerbang) dan ketikan gelembung berhenti di
-	# posisinya selama Jeda, lalu lanjut dari titik yang sama.
+	_hold_game(paused)
+	if _pause_menu == null:
+		_pause_menu = _build_pause_menu()
+		_hud.add_child(_pause_menu)
+	_pause_menu.visible = paused
+
+
+## Hentikan / lanjutkan permainan tanpa menyentuh menu Jeda (dipakai menu Jeda
+## dan konfirmasi Ulangi). Voice over (objek, petunjuk, gerbang) dan ketikan
+## gelembung berhenti di posisinya, lalu lanjut dari titik yang sama.
+func _hold_game(paused: bool) -> void:
 	if paused != _paused:
 		if paused:
 			AudioManager.pause_voice()
@@ -952,10 +972,6 @@ func _set_paused(paused: bool) -> void:
 		if _bubble != null:
 			_bubble.set_paused(paused)
 	_paused = paused
-	if _pause_menu == null:
-		_pause_menu = _build_pause_menu()
-		_hud.add_child(_pause_menu)
-	_pause_menu.visible = paused
 	if _player != null:
 		_player.control_mode = (
 			BinarPlayer.ControlMode.LOCKED if paused else BinarPlayer.ControlMode.PLAYER
@@ -981,10 +997,7 @@ func _build_pause_menu() -> Control:
 	resume.pressed.connect(_set_paused.bind(false))
 	v.add_child(resume)
 
-	var restart := UI.button("Ulangi", 16)
-	restart.pressed.connect(_on_restart)
-	v.add_child(restart)
-
+	# Ulangi tidak lagi di sini: ikon di HUD (kiri Jeda), lihat _confirm_retry().
 	var settings_btn := UI.button("Pengaturan", 16)
 	settings_btn.pressed.connect(_open_settings)
 	v.add_child(settings_btn)
@@ -1004,6 +1017,31 @@ func _build_pause_menu() -> Control:
 func _on_restart() -> void:
 	AudioManager.stop_voice()
 	get_tree().reload_current_scene()
+
+
+## Ikon Ulangi di HUD: game dijeda (tanpa menu Jeda) selama konfirmasi
+## "Ulangi level ini?". Ya = _on_restart() (sama dengan tombol Ulangi lama),
+## Batal / Esc = lanjut main.
+func _confirm_retry() -> void:
+	if _leaving or _paused or _confirm_open():
+		return
+	if (_gate_popup != null and is_instance_valid(_gate_popup)) \
+			or (_briefing != null and is_instance_valid(_briefing)):
+		return
+	_hold_game(true)
+	_confirm_popup = ConfirmPopup.open(_hud, RetryButton.CONFIRM_MESSAGE, _retry_level)
+	_confirm_popup.tree_exited.connect(_on_retry_confirm_closed)
+
+
+func _retry_level() -> void:
+	_leaving = true
+	_on_restart()
+
+
+func _on_retry_confirm_closed() -> void:
+	if _leaving or not is_inside_tree():
+		return
+	_hold_game(false)
 
 
 ## Pengaturan dari menu Jeda: game tetap jeda, menu Jeda disembunyikan selama
