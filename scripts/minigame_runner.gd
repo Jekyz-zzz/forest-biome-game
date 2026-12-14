@@ -10,6 +10,14 @@ extends MinigameBase
 ## Placeholder untuk mengganti blok warna dengan gambar.
 ## Marker2D PlayerStart / TigerStart / ObstacleSpawn juga bisa digeser.
 
+## Lompatan khusus runner. Sengaja TIDAK ikut BinarPlayer.JUMP_VELOCITY (-527,
+## lompat explore untuk Binar 1.5x): lompatan itu 1,075 dtk di udara, sedangkan
+## jarak antarrintangan turun sampai 0,85 dtk, jadi akhir permainan tidak bisa
+## dilompati bersih (bot tes kalah di detik 29,7). Dengan -430 (0,88 dtk di udara)
+## bot menang tanpa tabrakan walau badan Binar 1.5x. Kalau jarak rintangan diubah,
+## angka ini boleh disesuaikan; cek dengan tools/screenshot_binar.tscn --only=runner.
+const RUNNER_JUMP_VELOCITY := -430.0
+
 @export_group("Aset")
 @export var player_scene: PackedScene
 @export var player_frames: SpriteFrames
@@ -21,7 +29,7 @@ extends MinigameBase
 @export var max_speed_bonus := 90.0
 @export var tiger_creep_base := 2.0
 @export var tiger_creep_bonus := 4.0
-@export var jump_velocity := -430.0
+@export var jump_velocity := RUNNER_JUMP_VELOCITY
 ## Kecepatan gulir tiap lapisan Placeholders/Parallax, sebagai pecahan dari
 ## kecepatan lari (_speed). Belakang paling lambat, depan paling cepat.
 @export var parallax_factors := {
@@ -93,7 +101,8 @@ func _build_world() -> void:
 		_player.control_mode = BinarPlayer.ControlMode.SCRIPT
 	if _player.has_node("AnimatedSprite2D"):
 		var spr := _player.get_node("AnimatedSprite2D") as AnimatedSprite2D
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		# Filter mengikuti player.tscn (Linear+mipmap, karena Binar diperkecil
+		# dari sprite 415x470 ke skala 0.27 dan Nearest membuatnya bergerigi).
 		if player_frames != null:
 			spr.sprite_frames = player_frames
 	add_child(_player)

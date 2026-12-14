@@ -411,11 +411,14 @@ func advance() -> bool:
 
 ## Tempatkan gelembung di atas titik layar tip (titik atas objek): dijepit di
 ## dalam layar dan di bawah baris HUD; ekor tetap menunjuk ke tip.
-func point_at(tip: Vector2) -> void:
+## max_bottom (layar): sisi bawah kotak tidak boleh lebih rendah dari ini,
+## mis. di atas kepala Binar; ekor memanjang sampai ke tip.
+func point_at(tip: Vector2, max_bottom := INF) -> void:
 	var h := size.y
 	var x := clampf(tip.x - WIDTH * 0.5, SCREEN_MARGIN, SCREEN_W - SCREEN_MARGIN - WIDTH)
 	var y := tip.y - TAIL_LEN - h
 	y = minf(y, SCREEN_H - SCREEN_MARGIN - TAIL_MIN_LEN - h)
+	y = minf(y, max_bottom - h)
 	y = maxf(y, min_top)
 	position = Vector2(x, y).round()
 

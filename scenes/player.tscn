@@ -142,24 +142,24 @@ animations = [{
 }]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_cd0uk"]
-size = Vector2(36, 64)
+size = Vector2(54, 96)
 
 [node name="Player" type="CharacterBody2D" unique_id=1749862994]
 script = ExtResource("1_qhqgy")
 
 [node name="Shadow" type="Sprite2D" parent="."]
 position = Vector2(0, 34)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.75, 0.75)
 texture = ExtResource("3_shadow")
-texture_filter = 0
+texture_filter = 4
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=707099362]
 sprite_frames = SubResource("SpriteFrames_5h11f")
 animation = &"idle"
-position = Vector2(0, 1)
-scale = Vector2(0.18, 0.18)
-texture_filter = 0
+position = Vector2(0, -15.5)
+scale = Vector2(0.27, 0.27)
+texture_filter = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1271549505]
-position = Vector2(0, 2)
+position = Vector2(0, -14)
 shape = SubResource("RectangleShape2D_cd0uk")
