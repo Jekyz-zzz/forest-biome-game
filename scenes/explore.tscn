@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3]
+[gd_scene load_steps=36 format=3]
 
 
 [ext_resource type="Script" path="res://scripts/explore.gd" id="1"]
@@ -26,6 +26,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/ground_hujan_left.png" id="23_ground_hujan_left"]
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/ground_hujan_mid.png" id="24_ground_hujan_mid"]
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/ground_hujan_right.png" id="25_ground_hujan_right"]
+[ext_resource type="Texture2D" path="res://assets/sprites/explore/gate_finish.png" id="32_gate_finish"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_sabana_01"]
 atlas = ExtResource("19_sabana_01")
@@ -52,6 +53,21 @@ size = Vector2(3400, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_wall"]
 size = Vector2(32, 360)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_gate_glow"]
+blend_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_gate_glow"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.85, 0.5, 0.7, 1, 0.75, 0.4, 0.3, 1, 0.7, 0.35, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_gate_glow"]
+gradient = SubResource("Gradient_gate_glow")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
 
 [node name="Explore" type="Node2D"]
 script = ExtResource("1")
@@ -1540,32 +1556,19 @@ script = ExtResource("2_ph")
 [node name="Gate" type="Node2D" parent="Placeholders"]
 position = Vector2(3120.0, 324.0)
 
-[node name="Glow" type="ColorRect" parent="Placeholders/Gate"]
-offset_left = -26.0
-offset_top = -170.0
-offset_right = 26.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(0.7020, 1.0000, 0.7490, 0.25)
-script = ExtResource("2_ph")
+[node name="Glow" type="Sprite2D" parent="Placeholders/Gate"]
+texture_filter = 2
+material = SubResource("CanvasItemMaterial_gate_glow")
+position = Vector2(0, -64)
+scale = Vector2(1.8, 2.3)
+texture = SubResource("GradientTexture2D_gate_glow")
 
-[node name="PoleL" type="ColorRect" parent="Placeholders/Gate"]
-offset_left = -30.0
-offset_top = -170.0
-offset_right = -24.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(0.7882, 0.9098, 0.6902, 1.0)
-script = ExtResource("2_ph")
-
-[node name="PoleR" type="ColorRect" parent="Placeholders/Gate"]
-offset_left = 26.0
-offset_top = -170.0
-offset_right = 32.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(0.7882, 0.9098, 0.6902, 1.0)
-script = ExtResource("2_ph")
+[node name="ArtSprite" type="Sprite2D" parent="Placeholders/Gate"]
+texture_filter = 4
+scale = Vector2(0.18, 0.18)
+texture = ExtResource("32_gate_finish")
+centered = false
+offset = Vector2(-670, -1198)
 
 [node name="GroundCollision" type="StaticBody2D" parent="."]
 position = Vector2(1700, 340)
