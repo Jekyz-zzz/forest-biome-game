@@ -5,8 +5,8 @@ extends Node
 ## Jalankan dari folder proyek (JANGAN pakai --headless, butuh render):
 ##   <godot.exe> --path . res://tools/screenshot_ui.tscn -- --tag=after
 ##
-## Tidak menyimpan apa pun ke save: tidak ada tombol beli/selesai yang
-## ditekan, dan layar skor kuis tidak dibuka.
+## Tidak mengubah save: layar skor kuis tidak dibuka, dan bagian yang memang
+## menulis save (mis. tes beli di toko) mencadangkan save lalu mengembalikannya.
 ## Hasil: screenshots/debug/ui_<tag>_<nama>.png, lalu game keluar sendiri.
 
 const OUT_DIR := "res://screenshots/debug"
@@ -238,61 +238,241 @@ func _shot_quiz() -> void:
 	await get_tree().process_frame
 
 
-## Toko dalam 3 keadaan: awal (sesuai save), satu item penuh (Super Pupuk
-## 2/2), dan koin besar (9999). Nilai hanya diubah di memori lalu
-## dikembalikan; tidak ada yang disimpan.
+## Posisi barang di mockup docs/mockups/shop_full.png, dalam koordinat layar
+## 640x360 (latar mode cover). Kompos sengaja dinaikkan ±10 px supaya tidak
+## terpotong tepi bawah layar.
+const SHOP_MOCKUP_RECTS := {
+	"meranti": Rect2(262.2, 201.3, 114.7, 48.4),
+	"super": Rect2(377.8, 192.4, 72.0, 57.8),
+	"kompos": Rect2(198.2, 276.0, 124.0, 91.1),
+}
+const SHOP_MOCKUP_TOLERANCE := 3.0
+const SHOP_KOMPOS_LIFT := 12.0
+const SHOP_EMPTY_POINT := Vector2(600, 345)
+var _shop_issues := 0
+
+
+## --only=shop : kios toko. Screenshot: awal, sorot tiap barang, popup tiap
+## barang, koin kurang, barang habis (+ popup), beli berhasil (lompat + kartu),
+## panel kartu, versi sentuh, dan mockup ditumpuk 50%. Dicek: semua di dalam
+## layar, teks tidak terpotong, HUD/pita/panel/popup/label tidak menutupi
+## barang, posisi barang vs mockup, area klik mengikuti gambar, barang kembali
+## ke posisi istirahat. Save dicadangkan lalu dikembalikan (tes beli menulis save).
 func _shot_shop() -> void:
-	var saved_coins := GameState.coins
-	var saved_counts: Dictionary = GameState.purchase_counts.duplicate()
+	_shop_issues = 0
+	var backup: Variant = _backup_save()
+	var touch_before := SpeechBubble.touch_mode
+	SpeechBubble.touch_mode = false
 
-	await _shot_shop_state("shop")
+	# Keadaan tetap supaya hasil bisa dibandingkan: 150 koin, belum beli apa pun.
+	_shop_reset_state(150)
+	var shop: Node = await _shop_open()
+	await _shot("shop_awal")
+	_shop_check(shop, "awal")
+	_shop_check_mockup(shop)
+	await _shop_check_mask(shop)
 
+	# Sorot tiap barang (mouse).
+	for item: ShopItem in shop._shop_items:
+		_mouse_move(_shop_opaque_point(item))
+		await get_tree().create_timer(0.3).timeout
+		await _shot("shop_sorot_%s" % item.item_id)
+		var where := "sorot %s" % item.item_id
+		if not shop._tip.visible or shop._tip_item != item:
+			_shop_report(where, "label nama+harga tidak muncul")
+		if absf(item.scale.x - ShopItem.HOVER_SCALE) > 0.01:
+			_shop_report(where, "skala %.3f, harusnya %.2f" % [item.scale.x, ShopItem.HOVER_SCALE])
+		_shop_check(shop, where)
+	_mouse_move(SHOP_EMPTY_POINT)
+	await get_tree().create_timer(0.3).timeout
+	if shop._tip.visible:
+		_shop_report("sorot", "label tidak hilang setelah mouse keluar")
+	for item: ShopItem in shop._shop_items:
+		if item.scale != Vector2.ONE:
+			_shop_report("sorot", "%s masih membesar setelah mouse keluar" % item.item_id)
+
+	# Popup tiap barang (klik).
+	for item: ShopItem in shop._shop_items:
+		await _click_at(_shop_opaque_point(item))
+		await get_tree().create_timer(0.3).timeout
+		await _shot("shop_popup_%s" % item.item_id)
+		if shop._popup_item != item or not shop._popup.visible:
+			_shop_report("popup %s" % item.item_id, "popup tidak terbuka")
+		_shop_check(shop, "popup %s" % item.item_id)
+	await _click_at(SHOP_EMPTY_POINT)
+	if shop._popup.visible:
+		_shop_report("popup", "klik area kosong tidak menutup popup")
+
+	# Koin kurang: barang goyang + pesan, lalu kembali tepat ke posisinya.
+	var bibit := _shop_item(shop, "meranti")
+	var bibit_rest := bibit.position
+	GameState.coins = 0
+	shop._on_coins_changed(0)
+	shop._open_item_popup(bibit)
+	await _settle()
+	shop._popup_buy.pressed.emit()
+	await get_tree().create_timer(0.15).timeout  # pesan sudah tampil, barang masih goyang
+	await _shot("shop_koin_kurang")
+	if bibit.position == bibit_rest:
+		_shop_report("koin kurang", "barang tidak bergoyang")
+	_shop_check(shop, "koin kurang")
+	await get_tree().create_timer(0.6).timeout
+	if not bibit.is_at_rest() or bibit.position != bibit_rest:
+		_shop_report("koin kurang", "barang tidak kembali ke posisi istirahat (%s vs %s)" % [bibit.position, bibit_rest])
+	shop._close_item_popup()
+
+	# Barang habis: Super Pupuk penuh. Tetap bisa diklik, tombol Beli nonaktif.
 	GameState.purchase_counts["super"] = GameState.purchase_max("super")
-	await _shot_shop_state("shop_item_penuh")
-	GameState.purchase_counts = saved_counts.duplicate()
+	GameState.recompute_growth_totals()
+	shop._refresh_items()
+	_mouse_move(SHOP_EMPTY_POINT)
+	await get_tree().create_timer(0.3).timeout
+	await _shot("shop_habis")
+	var sup := _shop_item(shop, "super")
+	if not sup.sold_out or sup.badge_rect() == Rect2():
+		_shop_report("habis", "Super Pupuk tidak redup / tanpa label Habis")
+	_shop_check(shop, "habis")
+	await _click_at(_shop_opaque_point(sup))
+	await get_tree().create_timer(0.3).timeout
+	await _shot("shop_popup_habis")
+	if shop._popup_item != sup:
+		_shop_report("popup habis", "barang habis tidak bisa diklik")
+	if not shop._popup_buy.disabled or shop._popup_buy.text != "Habis" or not shop._popup_reason.visible:
+		_shop_report("popup habis", "tombol Beli masih aktif atau alasan tidak tampil")
+	_shop_check(shop, "popup habis")
+	shop._close_item_popup()
 
+	# Beli berhasil (bibit): lompat, lalu kartu acak muncul.
 	GameState.coins = 9999
-	await _shot_shop_state("shop_koin_9999")
+	shop._on_coins_changed(9999)
+	var count_before := GameState.purchase_count("meranti")
+	var cards_before := _shop_card_total()
+	shop._open_item_popup(bibit)
+	await _settle()
+	shop._popup_buy.pressed.emit()
+	await get_tree().create_timer(0.1).timeout
+	var hop_y := bibit.position.y
+	await _shot("shop_beli_lompat")
+	await get_tree().create_timer(0.6).timeout
+	await _shot("shop_beli_kartu")
+	if hop_y >= bibit_rest.y:
+		_shop_report("beli", "barang tidak melompat (y %.1f, istirahat %.1f)" % [hop_y, bibit_rest.y])
+	if not bibit.is_at_rest():
+		_shop_report("beli", "barang tidak kembali ke posisi istirahat")
+	if GameState.purchase_count("meranti") != count_before + 1:
+		_shop_report("beli", "jumlah bibit %d, harusnya %d" % [GameState.purchase_count("meranti"), count_before + 1])
+	if _shop_card_total() != cards_before + 1:
+		_shop_report("beli", "kartu tidak bertambah satu")
+	if GameState.coins != 9999 - 40:
+		_shop_report("beli", "koin %d, harusnya %d" % [GameState.coins, 9999 - 40])
+	if not shop._reveal_open:
+		_shop_report("beli", "kartu acak tidak muncul")
+	if (shop._toast as Control).modulate.a > 0.01:
+		_shop_report("beli", "pesan lama masih tampil setelah beli berhasil")
+	var simpan := _find_button(shop, "Simpan")
+	if simpan != null:
+		simpan.pressed.emit()
+	await get_tree().create_timer(0.2).timeout
+	if shop._reveal_open:
+		_shop_report("beli", "kartu tidak tertutup setelah Simpan")
+	if not shop._popup.visible or shop._popup_count.text != "Dibeli %d dari %d" % [count_before + 1, GameState.purchase_max("meranti")]:
+		_shop_report("beli", "popup tidak diperbarui: '%s'" % shop._popup_count.text)
+	_shop_check(shop, "setelah beli")
+	shop._close_item_popup()
 
-	GameState.coins = saved_coins
-	GameState.purchase_counts = saved_counts
+	# Panel kartu: keenam kartu, satu terpasang.
+	for card_id in GameState.CARDS:
+		GameState.owned_cards[card_id] = 2
+	GameState.equipped_card = "coin2x"
+	shop._refresh_cards()
+	shop._cards_button.pressed.emit()
+	await get_tree().create_timer(0.4).timeout
+	await _shot("shop_kartu")
+	if not shop._card_panel.visible:
+		_shop_report("panel kartu", "panel tidak terbuka")
+	_shop_check(shop, "panel kartu")
+	# Klik barang saat panel terbuka: panel tertutup, popup terbuka.
+	await _click_at(_shop_opaque_point(bibit))
+	await _settle()
+	if shop._card_panel.visible or not shop._popup.visible:
+		_shop_report("panel kartu", "popup dan panel terbuka bersamaan / popup tidak muncul")
+	shop._close_item_popup()
+	shop._cards_button.pressed.emit()
+	await _settle()
+	shop._cards_button.pressed.emit()
+	await _settle()
+	if shop._card_panel.visible:
+		_shop_report("panel kartu", "tombol Kartu tidak menutup panel")
+	shop.queue_free()
+	await get_tree().process_frame
+
+	# Versi sentuh: ketuk barang -> popup langsung, tanpa label sorot.
+	_shop_reset_state(150)
+	shop = await _shop_open()
+	var bibit_t := _shop_item(shop, "meranti")
+	await _tap_at(_shop_opaque_point(bibit_t))
+	await get_tree().create_timer(0.3).timeout
+	await _shot("shop_sentuh")
+	if not SpeechBubble.touch_mode:
+		_shop_report("sentuh", "mode sentuh tidak terdeteksi")
+	if shop._hint_label.text != shop.HINT_TOUCH:
+		_shop_report("sentuh", "petunjuk masih '%s'" % shop._hint_label.text)
+	if shop._popup_item != bibit_t:
+		_shop_report("sentuh", "ketukan tidak membuka popup")
+	if shop._tip.visible:
+		_shop_report("sentuh", "label sorot muncul di mode sentuh")
+	_shop_check(shop, "sentuh")
+	shop.queue_free()
+	await get_tree().process_frame
+
+	# Mockup ditumpuk 50% di atas kios, untuk perbandingan visual.
+	SpeechBubble.touch_mode = false
+	shop = await _shop_open()
+	_shop_overlay_mockup(shop)
+	await _settle()
+	await _shot("shop_banding_mockup")
+	shop.queue_free()
+	await get_tree().process_frame
+
+	print("[screenshot_ui] toko: masalah layout: %d" % _shop_issues)
+	SpeechBubble.touch_mode = touch_before
+	_restore_save(backup)
 
 
-## --only=shop_spam : tombol Beli ditekan beruntun saat koin 0. Label koin
-## harus kembali tepat ke posisi semula, pesan tidak boleh menumpuk/berkedip
-## dan tidak menimpa bingkai panel. Koin hanya diubah di memori (tidak disimpan).
+## --only=shop_spam : tombol Beli di popup ditekan beruntun saat koin 0.
+## Barang dan kapsul koin harus kembali tepat ke posisi semula, barang tidak
+## pernah bergeser lebih dari jarak goyang, pesan tidak menumpuk/berkedip.
+## Koin hanya diubah di memori; save tetap dicadangkan dan dikembalikan.
 func _check_shop_spam() -> void:
+	var backup: Variant = _backup_save()
 	var saved_coins := GameState.coins
 	GameState.coins = 0
-	var shop := (load("res://scenes/shop.tscn") as PackedScene).instantiate()
-	add_child(shop)
-	await _settle()
+	var shop: Node = await _shop_open()
 	await get_tree().create_timer(0.5).timeout
-	var label: Label = shop._coin_label
-	var buy := _find_button(shop._items_box, "Beli")
-	var rest := label.position
 	var problems: PackedStringArray = []
-	print("[screenshot_ui] toko: label koin awal %s, rect %s" % [rest, label.get_global_rect()])
+	var item := _shop_item(shop, "meranti")
+	shop._open_item_popup(item)
+	await _settle()
+	var rest := item.position
+	var coin_rest: Vector2 = shop._coin_box.position
+	print("[screenshot_ui] toko spam: barang %s, kapsul koin %s" % [rest, coin_rest])
 	await _shot("shop_spam_awal")
 
 	# A) 20 klik di frame yang sama (tanpa await).
-	var line := PackedStringArray()
 	for i in 20:
-		buy.pressed.emit()
-		line.append("%.1f" % label.position.x)
-	print("[screenshot_ui] A) 20 klik satu frame, x setelah tiap klik: %s" % ", ".join(line))
+		shop._popup_buy.pressed.emit()
 	await get_tree().create_timer(1.0).timeout
-	_shop_check_rest(label, rest, "A", problems)
+	_shop_check_rest(shop, item, rest, coin_rest, "A", problems)
 
 	# B) 20 klik di frame berturut-turut (satu klik per frame).
-	line = PackedStringArray()
 	var alphas := PackedStringArray()
 	var prev_alpha := -1.0
 	var drops := 0
+	var max_drift := 0.0
 	for i in 20:
-		buy.pressed.emit()
+		shop._popup_buy.pressed.emit()
 		await get_tree().process_frame
-		line.append("%.1f" % label.position.x)
+		max_drift = maxf(max_drift, item.position.distance_to(rest))
 		var a := _visible_alpha(shop._toast_label, shop)
 		alphas.append("%.2f" % a)
 		if prev_alpha >= 0.0 and a < prev_alpha - 0.05:
@@ -300,52 +480,253 @@ func _check_shop_spam() -> void:
 		prev_alpha = a
 		if i == 10:
 			await _shot("shop_spam_tengah")
-	print("[screenshot_ui] B) 20 klik per frame, x setelah tiap klik: %s" % ", ".join(line))
-	print("[screenshot_ui] pesan: alpha per frame %s" % ", ".join(alphas))
+	print("[screenshot_ui] B) pesan: alpha per frame %s" % ", ".join(alphas))
+	print("[screenshot_ui] B) geseran barang terbesar %.2f px (batas %.1f)" % [max_drift, ShopItem.SHAKE_PX])
+	if max_drift > ShopItem.SHAKE_PX + 0.01:
+		problems.append("barang bergeser %.2f px (> %.1f)" % [max_drift, ShopItem.SHAKE_PX])
 	if drops > 0:
 		problems.append("pesan berkedip (meredup %d kali saat di-spam)" % drops)
 	var toasts := 0
 	for c in shop.find_children("*", "Label", true, false):
-		if (c as Label).text == "Koin belum cukup. Selamatkan hutan dulu, ya!":
+		if (c as Label).text == shop.NO_COINS_MSG:
 			toasts += 1
 	if toasts != 1:
 		problems.append("pesan ada %d" % toasts)
-	var toast_rect: Rect2 = shop._toast_label.get_global_rect()
-	if shop._toast_label.get_parent() is PanelContainer:
-		toast_rect = (shop._toast_label.get_parent() as Control).get_global_rect()
-	for panel in shop.find_children("*", "PanelContainer", false, false):
-		var r := (panel as Control).get_global_rect()
-		if panel != shop._toast_label.get_parent() and r.size.y > 200.0 and r.intersects(toast_rect):
-			problems.append("pesan menimpa panel %s" % r)
-	print("[screenshot_ui] pesan: %d label, rect %s" % [toasts, toast_rect])
 	await get_tree().create_timer(1.0).timeout
-	_shop_check_rest(label, rest, "B", problems)
+	_shop_check_rest(shop, item, rest, coin_rest, "B", problems)
 	await _shot("shop_spam_akhir")
 
-	# C) Teks koin berubah (label melebar ke kiri), lalu spam lagi: label harus
-	# kembali ke posisi istirahat yang baru, bukan yang lama.
-	if shop.has_method("_remember_coin_rest"):
-		shop._on_coins_changed(12345)
-		await _settle()
-		var rest_c := label.position
-		for i in 20:
-			buy.pressed.emit()
-			await get_tree().process_frame
-		await get_tree().create_timer(1.0).timeout
-		_shop_check_rest(label, rest_c, "C (Koin: 12345)", problems)
-		shop._on_coins_changed(0)
+	# C) Angka koin berubah (kapsul melebar ke kiri), lalu spam lagi: kapsul
+	# harus kembali ke posisi istirahat yang baru, bukan yang lama.
+	shop._on_coins_changed(12345)
+	await _settle()
+	var coin_rest_c: Vector2 = shop._coin_box.position
+	for i in 20:
+		shop._popup_buy.pressed.emit()
+		await get_tree().process_frame
+	await get_tree().create_timer(1.0).timeout
+	_shop_check_rest(shop, item, rest, coin_rest_c, "C (Koin: 12345)", problems)
+	shop._on_coins_changed(0)
+
 	print("[screenshot_ui] toko spam: %s" % ("OK" if problems.is_empty() else "MASALAH: " + ", ".join(problems)))
 	shop.queue_free()
 	await get_tree().process_frame
 	GameState.coins = saved_coins
+	_restore_save(backup)
 
 
-func _shop_check_rest(label: Label, rest: Vector2, tag: String, problems: PackedStringArray) -> void:
-	var ok := label.position == rest
-	print("[screenshot_ui] %s) setelah selesai: x %.2f (awal %.2f) %s, rect %s" % [
-		tag, label.position.x, rest.x, "SAMA" if ok else "BERGESER", label.get_global_rect()])
+func _shop_check_rest(shop: Node, item: ShopItem, rest: Vector2, coin_rest: Vector2, tag: String, problems: PackedStringArray) -> void:
+	var coin_pos: Vector2 = shop._coin_box.position
+	var ok := item.is_at_rest() and item.position == rest and coin_pos == coin_rest
+	print("[screenshot_ui] %s) barang %s (awal %s), kapsul koin %s (awal %s): %s" % [
+		tag, item.position, rest, coin_pos, coin_rest, "SAMA" if ok else "BERGESER"])
 	if not ok:
-		problems.append("%s: label koin bergeser %.2f px" % [tag, label.position.x - rest.x])
+		problems.append("%s: barang/kapsul koin bergeser" % tag)
+
+
+func _shop_reset_state(coins: int) -> void:
+	GameState.coins = coins
+	for item_id in GameState.PURCHASE_LIMITS:
+		GameState.purchase_counts[item_id] = 0
+	GameState.recompute_growth_totals()
+	GameState.owned_cards = {}
+	GameState.equipped_card = ""
+
+
+func _shop_open() -> Node:
+	var shop := (load("res://scenes/shop.tscn") as PackedScene).instantiate()
+	add_child(shop)
+	await _settle()
+	return shop
+
+
+func _shop_item(shop: Node, item_id: String) -> ShopItem:
+	for item: ShopItem in shop._shop_items:
+		if item.item_id == item_id:
+			return item
+	return null
+
+
+func _shop_card_total() -> int:
+	var total := 0
+	for card_id in GameState.owned_cards:
+		total += int(GameState.owned_cards[card_id])
+	return total
+
+
+## Titik layar yang mengenai bagian gambar barang (bukan piksel transparan),
+## dicari melingkar dari tengah.
+func _shop_opaque_point(item: ShopItem) -> Vector2:
+	var c := item.rest_rect().get_center()
+	var inv := item.get_global_transform().affine_inverse()
+	for radius in range(0, 40, 2):
+		for d in [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1),
+				Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1)]:
+			var gp: Vector2 = c + d * radius
+			if item._has_point(inv * gp):
+				return gp
+	return c
+
+
+func _shop_report(where: String, msg: String) -> void:
+	_shop_issues += 1
+	push_warning("[screenshot_ui] toko %s: %s" % [where, msg])
+	print("[MASALAH] toko %s: %s" % [where, msg])
+
+
+## Kotak yang tampil di atas latar: tidak boleh keluar layar, tidak boleh
+## menutupi barang, dan tidak boleh saling tumpuk.
+func _shop_overlays(shop: Node) -> Dictionary:
+	var out := {
+		"tombol Kembali": (shop._back as Control).get_global_rect(),
+		"judul": (shop._title as Control).get_global_rect(),
+		"kapsul koin": (shop._coin_box as Control).get_global_rect(),
+		"tombol Kartu": (shop._cards_button as Control).get_global_rect(),
+		"pita petunjuk": (shop._hint_panel as Control).get_global_rect(),
+	}
+	if shop._tip.visible:
+		out["label sorot"] = (shop._tip as Control).get_global_rect()
+	if shop._popup.visible:
+		out["popup"] = (shop._popup as Control).get_global_rect()
+	if shop._card_panel.visible:
+		out["panel kartu"] = (shop._card_panel as Control).get_global_rect()
+	if (shop._toast as Control).modulate.a > 0.01:
+		out["pesan"] = (shop._toast as Control).get_global_rect()
+	return out
+
+
+func _shop_check(shop: Node, where: String) -> void:
+	var screen := Rect2(0, 0, 640, 360).grow(0.5)
+	var overlays := _shop_overlays(shop)
+	var names: Array = overlays.keys()
+	for i in names.size():
+		var r: Rect2 = overlays[names[i]]
+		if not screen.encloses(r):
+			_shop_report(where, "%s keluar layar %s" % [names[i], r])
+		for item: ShopItem in shop._shop_items:
+			if r.intersects(item.rest_rect()):
+				_shop_report(where, "%s menutupi %s %s" % [names[i], item.item_id, r])
+		for j in range(i + 1, names.size()):
+			if r.intersects(overlays[names[j]]):
+				_shop_report(where, "%s menimpa %s" % [names[i], names[j]])
+	for item: ShopItem in shop._shop_items:
+		if not screen.encloses(item.rest_rect()):
+			_shop_report(where, "barang %s keluar layar %s" % [item.item_id, item.rest_rect()])
+		if item.sold_out and not item.rest_rect().grow(1.0).encloses(item.badge_rect()):
+			_shop_report(where, "label Habis %s keluar dari barang" % item.item_id)
+	# Kapsul koin tertambat 10 px dari tepi kanan (kecuali sedang bergoyang).
+	var coin_rect: Rect2 = (shop._coin_box as Control).get_global_rect()
+	var shaking: bool = shop._coin_shake_tween != null and shop._coin_shake_tween.is_valid()
+	if not shaking and absf(coin_rect.end.x - 630.0) > 0.5:
+		_shop_report(where, "kapsul koin tidak tertambat di kanan: tepi kanan %.1f (harus 630)" % coin_rect.end.x)
+	# Popup tidak boleh naik ke pita pesan.
+	if shop._popup.visible and (shop._popup as Control).position.y < shop.POPUP_MIN_TOP - 0.5:
+		_shop_report(where, "popup naik ke pita pesan (atas %.1f < %.1f)" % [
+			(shop._popup as Control).position.y, shop.POPUP_MIN_TOP])
+	# Ekor popup harus menunjuk ke barangnya.
+	if shop._popup.visible and shop._popup_item != null:
+		var tip: Vector2 = shop.popup_tail_tip()
+		var target: Rect2 = shop._popup_item.rest_rect()
+		if tip.x < target.position.x or tip.x > target.end.x or absf(tip.y - target.position.y) > shop.POPUP_GAP:
+			_shop_report(where, "ekor popup %s tidak menunjuk barang %s" % [tip, target])
+	# Teks/tombol tidak boleh lebih kecil dari ukuran minimumnya (terpotong).
+	# Isi daftar kartu digulir (ScrollContainer), jadi boleh lewat bawah layar.
+	for c in _shop_controls(shop):
+		if not c.is_visible_in_tree() or c is ShopItem or c is TextureRect:
+			continue
+		var min_size := c.get_combined_minimum_size()
+		if c.size.x + 0.5 < min_size.x or c.size.y + 0.5 < min_size.y:
+			_shop_report(where, "%s terpotong: size %s < min %s" % [_shop_desc(c), c.size, min_size])
+		if not _shop_in_scroll(c) and (c is Label or c is Button) and not screen.encloses(c.get_global_rect()):
+			_shop_report(where, "%s keluar layar %s" % [_shop_desc(c), c.get_global_rect()])
+
+
+func _shop_controls(root: Node) -> Array[Control]:
+	var out: Array[Control] = []
+	for child in root.get_children():
+		if child is Control:
+			out.append(child)
+		out.append_array(_shop_controls(child))
+	return out
+
+
+func _shop_in_scroll(c: Node) -> bool:
+	var n := c.get_parent()
+	while n != null:
+		if n is ScrollContainer:
+			return true
+		n = n.get_parent()
+	return false
+
+
+func _shop_desc(c: Control) -> String:
+	var t := ""
+	if c is Label:
+		t = (c as Label).text
+	elif c is Button:
+		t = (c as Button).text
+	return "%s '%s'" % [c.get_class(), t.left(40)]
+
+
+## Posisi barang dibandingkan dengan mockup (toleransi 3 px tiap sisi; kompos
+## boleh lebih tinggi sampai SHOP_KOMPOS_LIFT).
+func _shop_check_mockup(shop: Node) -> void:
+	for item: ShopItem in shop._shop_items:
+		var want: Rect2 = SHOP_MOCKUP_RECTS.get(item.item_id, Rect2())
+		var got := item.rest_rect()
+		var dl := got.position.x - want.position.x
+		var dr := got.end.x - want.end.x
+		var dt := got.position.y - want.position.y
+		var db := got.end.y - want.end.y
+		print("[screenshot_ui] toko mockup %-8s kiri %+.1f kanan %+.1f atas %+.1f bawah %+.1f px" % [
+			item.item_id, dl, dr, dt, db])
+		var t := SHOP_MOCKUP_TOLERANCE
+		var lift := SHOP_KOMPOS_LIFT if item.item_id == "kompos" else t
+		if absf(dl) > t or absf(dr) > t or dt < -lift or dt > t or db < -lift or db > t:
+			_shop_report("mockup", "%s bergeser dari mockup %s vs %s" % [item.item_id, got, want])
+
+
+## Area klik mengikuti gambar: bagian buram bisa diklik, piksel transparan di
+## dalam kotak gambar tidak (klik di sana tidak membuka popup).
+func _shop_check_mask(shop: Node) -> void:
+	for item: ShopItem in shop._shop_items:
+		if item._mask == null:
+			_shop_report("area klik", "%s: mask alpha tidak terbaca (seluruh kotak bisa diklik)" % item.item_id)
+			continue
+		var r: Rect2 = item._image_rect()
+		var hole := Vector2(-1, -1)
+		for p in [r.position + Vector2(2, 2), Vector2(r.end.x - 2, r.position.y + 2),
+				Vector2(r.position.x + 2, r.end.y - 2), Vector2(r.end.x - 2, r.end.y - 2)]:
+			if not item._has_point(p):
+				hole = p
+				break
+		if hole.x < 0.0:
+			print("[screenshot_ui] toko area klik %s: keempat sudut buram, dilewati" % item.item_id)
+			continue
+		var gp := item.get_global_transform() * hole
+		await _click_at(gp)
+		await _settle()
+		var opened: bool = shop._popup.visible and shop._popup_item == item
+		print("[screenshot_ui] toko area klik %s: sudut transparan %s -> popup %s" % [
+			item.item_id, gp, "TERBUKA" if opened else "tidak"])
+		if opened:
+			_shop_report("area klik", "%s: klik di piksel transparan membuka popup" % item.item_id)
+		shop._close_item_popup()
+
+
+func _shop_overlay_mockup(shop: Node) -> void:
+	var img := Image.load_from_file(ProjectSettings.globalize_path("res://docs/mockups/shop_full.png"))
+	if img == null or img.is_empty():
+		push_warning("[screenshot_ui] mockup toko tidak terbaca")
+		return
+	var tr := TextureRect.new()
+	tr.texture = ImageTexture.create_from_image(img)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.modulate.a = 0.5
+	UI.full_rect(tr)
+	shop.add_child(tr)
 
 
 func _find_button(root: Node, text: String) -> Button:
@@ -366,13 +747,38 @@ func _visible_alpha(node: CanvasItem, stop: Node) -> float:
 	return a
 
 
-func _shot_shop_state(shot_name: String) -> void:
-	var shop := (load("res://scenes/shop.tscn") as PackedScene).instantiate()
-	add_child(shop)
-	await _settle()
-	await _shot(shot_name)
-	shop.queue_free()
+func _mouse_move(pos: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = pos
+	ev.global_position = pos
+	get_viewport().push_input(ev, true)
+
+
+func _click_at(pos: Vector2) -> void:
+	_mouse_move(pos)
 	await get_tree().process_frame
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = pos
+		ev.global_position = pos
+		get_viewport().push_input(ev, true)
+		await get_tree().process_frame
+
+
+## Ketukan layar sentuh sungguhan (lewat Input, jadi Godot juga membuat klik
+## tiruan seperti di perangkat sentuh). Posisi diubah ke koordinat jendela.
+func _tap_at(pos: Vector2) -> void:
+	var window_pos := get_tree().root.get_final_transform() * pos
+	for pressed in [true, false]:
+		var ev := InputEventScreenTouch.new()
+		ev.index = 0
+		ev.pressed = pressed
+		ev.position = window_pos
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+		await get_tree().process_frame
 
 
 ## Layar hasil mini-game (komponen ResultBoard): menang 1-3 bintang,
