@@ -29,7 +29,7 @@ extends Node
 ##             Gambar: depan, lompat_depan, akhir, lewat, lompat_lewat, briefing,
 ##             dan hujan_lewat_skala020 (pembanding skala GATE_COMPARE_SCALE).
 ##   tepi    : Hutan Hujan dan Sabana: batas kamera = CAMERA_EDGE_INSET, Binar
-##             mulai di PlayerStart, menempel tembok kiri tanpa terpotong, lalu
+##             mulai di x maks(PlayerStart, PLAYER_START_X), menempel tembok kiri tanpa terpotong, lalu
 ##             jalan ke ujung kanan. Di tiap gambar, 3 kolom terluar kiri/kanan
 ##             di pita tanah tidak boleh hitam (sisi hitam gambar tanah Hujan).
 ## Hasil: screenshots/debug/binar_<tag>_<nama>.png dan "binar: masalah: N".
@@ -821,8 +821,10 @@ func _check_tepi(biome_id: String) -> void:
 	var wall_right := wall.global_position.x + (wall_shape.shape as RectangleShape2D).size.x / 2.0
 	print("[binar] tepi %s: start x %.1f (PlayerStart %.1f), kaki y %.1f, tepi kiri badan x %.1f, tembok kanan x %.1f" % [
 		biome_id, p.global_position.x, start.global_position.x, feet, body.position.x, wall_right])
-	if absf(p.global_position.x - start.global_position.x) > 0.5:
-		_fail("%s: posisi start bergeser (%.1f vs %.1f)" % [biome_id, p.global_position.x, start.global_position.x])
+	# Sejak zahy-kontrol-sentuh: start = maks(PlayerStart, explore.PLAYER_START_X).
+	var want_start := maxf(start.global_position.x, ex.PLAYER_START_X)
+	if absf(p.global_position.x - want_start) > 0.5:
+		_fail("%s: posisi start %.1f, seharusnya %.1f" % [biome_id, p.global_position.x, want_start])
 	if absf(feet - ex.GROUND_TOP) > 1.0:
 		_fail("%s: kaki di start tidak di tanah (y %.1f)" % [biome_id, feet])
 	if body.position.x < wall_right + 10.0:

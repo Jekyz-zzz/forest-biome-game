@@ -70,8 +70,8 @@ const SLIDER_RECTS := {
 const BUTTON_RECTS := [Rect2(1146, 1380, 500, 200), Rect2(1676, 1380, 500, 200)]
 
 ## Area klik tombol X (px layar) lebih besar dari gambarnya (28 px) supaya
-## mudah disentuh.
-const CLOSE_HIT_SIZE := 40.0
+## mudah disentuh (minimal UI.TOUCH_MIN = 44).
+const CLOSE_HIT_SIZE := 44.0
 
 const TITLE_TEXT := "Pengaturan"
 const TITLE_FONT_SIZE := 17
@@ -129,11 +129,13 @@ const HOWTO_KEYBOARD := [
 	["Mini-game", "ikuti petunjuk di awal permainan"],
 	["Jeda", "Esc atau P"],
 ]
+## Tombol sentuh explore: scripts/touch_controls.gd.
 const HOWTO_TOUCH := [
-	["Jalan dan lompat di hutan", "pakai keyboard"],
-	["Gelembung bicara", "ketuk gelembung untuk lanjut"],
+	["Jalan", "tahan tombol panah di kiri bawah"],
+	["Lompat", "ketuk tombol Lompat di kanan bawah (bisa sambil jalan)"],
+	["Gelembung bicara", "ketuk gelembung atau tombol Lanjut"],
 	["Toko", "ketuk barang, lalu Beli"],
-	["Mini-game", "ketuk atau tarik, ikuti petunjuk di awal"],
+	["Mini-game", "ketuk atau tarik, ikuti petunjuk di awal; lari: ketuk layar untuk lompat"],
 	["Jeda", "ketuk tombol Jeda di kanan atas"],
 ]
 

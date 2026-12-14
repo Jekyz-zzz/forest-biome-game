@@ -66,6 +66,47 @@ static func style_button(b: Button, font_size := 16) -> Button:
 	return b
 
 
+# ---------------------------------------------------------- area sentuh --
+
+## Sisi minimal area sentuh tombol (px desain 640x360). Lihat scripts/touch_hit.gd.
+const TOUCH_MIN := 44.0
+const TOUCH_HIT_SCRIPT := preload("res://scripts/touch_hit.gd")
+
+
+## Perluas area sentuh tombol kecil menjadi minimal min_side x min_side (gambar
+## tidak berubah). Tombol yang sudah punya script lain dibiarkan (return false).
+static func ensure_touch_hit(b: BaseButton, min_side := TOUCH_MIN) -> bool:
+	if b.get_script() == null:
+		b.set_script(TOUCH_HIT_SCRIPT)
+	elif b.get_script() != TOUCH_HIT_SCRIPT:
+		return false
+	b.set(&"min_side", min_side)
+	return true
+
+
+## Kotak area sentuh tombol dalam koordinat layar (tanpa skala hover); tombol
+## tanpa touch_hit.gd = kotak tombol itu sendiri. Dipakai alat tes.
+static func touch_rect(b: Control) -> Rect2:
+	var local := Rect2(Vector2.ZERO, b.size)
+	if b.has_method(&"touch_rect"):
+		local = b.call(&"touch_rect")
+	var xf := b.get_global_transform_with_canvas()
+	var out := Rect2(xf * local.position, Vector2.ZERO)
+	for corner in [Vector2(local.end.x, local.position.y), local.end,
+			Vector2(local.position.x, local.end.y)]:
+		out = out.expand(xf * corner)
+	return out
+
+
+## Ukuran area sentuh tombol (sisi kotak lokal x skala, tanpa rotasi). Dipakai
+## alat tes untuk syarat UI.TOUCH_MIN; tombol miring tetap diukur sisinya.
+static func touch_size(b: Control) -> Vector2:
+	var local := Rect2(Vector2.ZERO, b.size)
+	if b.has_method(&"touch_rect"):
+		local = b.call(&"touch_rect")
+	return local.size * b.get_global_transform_with_canvas().get_scale().abs()
+
+
 # ------------------------------------------------------------ efek hover --
 
 ## Batas pembesaran saat hover: maksimal 6% dan maksimal ~6 px per sisi,
@@ -81,6 +122,8 @@ static func add_hover_motion(b: BaseButton) -> void:
 	if b.has_meta(&"ui_hover_motion"):
 		return
 	b.set_meta(&"ui_hover_motion", true)
+	# Semua tombol yang memakai efek hover juga mendapat area sentuh minimal.
+	ensure_touch_hit(b)
 	b.mouse_entered.connect(func() -> void: _hover_to(b, true))
 	b.mouse_exited.connect(func() -> void: _hover_to(b, false))
 	# Pivot selalu di tengah. Container me-reset scale saat menata ulang,

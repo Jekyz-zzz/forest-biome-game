@@ -39,6 +39,15 @@ const CAMERA_EDGE_INSET := {
 	"hujan": [7, 8],
 }
 
+## Posisi awal Binar (x dunia), untuk semua pemain. PlayerStart di
+## explore.tscn tetap x 100; di sana Binar tertutup tombol sentuh kiri bawah
+## (scripts/touch_controls.gd), jadi titik mulai digeser ke kanan lewat kode.
+## Objek pertama (x 620) baru terpicu saat Binar di x ±528.
+const PLAYER_START_X := 200.0
+
+## Teks petunjuk atas layar versi sentuh (versi keyboard/mouse: data["hint"]).
+const HINT_TOUCH := "Tahan tombol panah kanan untuk menjelajah. Dekati objek untuk mengenalnya."
+
 ## Tanda tanya di atas objek yang bisa diperiksa. Ganti file ini untuk memakai
 ## ikon lain; gambar otomatis dipusatkan dan diskalakan ke QUESTION_MARK_SIZE.
 const QUESTION_MARK_PATH := "res://assets/ui/icons/question_mark.png"
@@ -120,6 +129,8 @@ var _retry_button: TextureButton
 var _leaving := false
 var _gate_armed := true
 var _question_bubbles: Array[Node2D] = []
+## Tombol sentuh (jalan, lompat, lanjut gelembung), hanya tampil di mode sentuh.
+var _touch: TouchControls
 
 
 func _ready() -> void:
@@ -141,6 +152,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_update_parallax()
 	_update_bubble_position()
+	_update_touch_controls()
 
 
 ## Menggeser lapisan latar lebih lambat dari kamera sehingga tampak berlapis.
@@ -187,6 +199,7 @@ func _build_world() -> void:
 	_player = preload("res://scenes/player.tscn").instantiate()
 	var start := get_node_or_null("PlayerStart") as Node2D
 	_player.position = start.position if start != null else Vector2(100, GROUND_TOP - 40)
+	_player.position.x = maxf(_player.position.x, PLAYER_START_X)
 	add_child(_player)
 
 	var inset: Array = CAMERA_EDGE_INSET.get(biome_id, [0, 0])
@@ -518,9 +531,15 @@ func _build_hud() -> void:
 	_hint_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	_hint_label.add_theme_constant_override("outline_size", 5)
 	_hud.add_child(_hint_label)
+	_refresh_hint_text()
 	var tw := create_tween()
 	tw.tween_interval(5.0)
 	tw.tween_property(_hint_label, "modulate:a", 0.0, 1.0)
+
+	# Tombol sentuh di bawah gelembung dan menu Jeda (dibuat sebelum keduanya).
+	_touch = TouchControls.new()
+	_touch.interact_pressed.connect(_on_touch_interact)
+	_hud.add_child(_touch)
 
 	_build_dialog()
 
@@ -622,10 +641,51 @@ func _build_dialog() -> void:
 	# Sisi atas gelembung tidak boleh menimpa baris HUD (koin, banner, Jeda).
 	var hud_bottom := HUD_TOP + HUD_HEIGHT
 	for c in _hud.get_children():
-		if c is Control and c != _bubble and c != _hint_label:
+		if c is Control and c != _bubble and c != _hint_label and c != _touch:
 			hud_bottom = maxf(hud_bottom, (c as Control).get_global_rect().end.y)
 	_bubble.min_top = hud_bottom + 6.0
 	_bubble.replay_requested.connect(_replay_dialog_voice)
+
+
+## Petunjuk atas layar mengikuti cara input terakhir (sentuh / keyboard).
+func _refresh_hint_text() -> void:
+	if _hint_label == null:
+		return
+	var t := HINT_TOUCH if SpeechBubble.touch_mode else String(data["hint"])
+	if _hint_label.text != t:
+		_hint_label.text = t
+
+
+## Tombol sentuh tampil hanya saat Binar bisa dikendalikan (tidak ada menu Jeda,
+## konfirmasi, popup gerbang, atau briefing). Tombol yang menimpa Binar dibuat
+## transparan; tombol Lanjut mengikuti petunjuk gelembung.
+func _update_touch_controls() -> void:
+	_refresh_hint_text()
+	if _touch == null or _player == null:
+		return
+	_touch.set_enabled(
+		not _paused and not _leaving
+		and _player.control_mode == BinarPlayer.ControlMode.PLAYER
+	)
+	var action := SpeechBubble.NextAction.NONE
+	if _dialog_open and _bubble != null:
+		action = _bubble.next_action()
+	_touch.set_next_action(action)
+	_touch.set_avoid_rect(player_screen_rect())
+
+
+## Kotak badan Binar di layar (dipakai tombol sentuh dan alat tes).
+func player_screen_rect() -> Rect2:
+	var body := _player.body_size()
+	var r := Rect2(
+		_player.global_position + Vector2(-body.x * 0.5, BinarPlayer.FOOT_Y - body.y), body)
+	var xf := get_viewport().get_canvas_transform()
+	return Rect2(xf * r.position, xf.basis_xform(r.size))
+
+
+func _on_touch_interact() -> void:
+	if _dialog_open and not _paused and _bubble != null:
+		_bubble.advance()
 
 
 func _replay_dialog_voice() -> void:
