@@ -79,6 +79,14 @@ Catatan:
   `scripts/game_state.gd` (`MANGROVE_ALWAYS_LOCKED = true`). Ubah ke `false`
   kalau konten mangrove sudah siap dirilis. Selain lewat peta, `explore.gd`
   juga menolak membuka scene mangrove secara langsung.
+- **Ditunda: Mangrove sengaja dikunci.** Aset Mangrove berikut tidak ditunggu dari desainer
+  sampai Mangrove dibuka:
+  - ikon zona terbuka `assets/sprites/map/zones/zone_mangrove.png` (peta dan kuis sementara
+    memakai `assets/placeholders/zone_mangrove.png`; setelah file ada, ganti juga `"zone_icon"`
+    mangrove di `biome_data.gd`);
+  - sprite kuis `assets/sprites/plants/bakau_merah.png`, `assets/sprites/animals/bekantan.png`,
+    `assets/sprites/plants/api_api.png` (kartu jawaban menampilkan "?" sampai ada);
+  - papan penanda, latar (parallax), tanah, objek explore, dan mini-game sampah.
 - Ikon gembok ada di node `LockOverlay/LockIcon`.
 - **Dua keadaan peta:** awalnya gersang (`island_tandus.png`). Peta baru mulai
   menghijau (`island_hijau.png`) setelah pemain membeli **bibit dan pupuk**,
@@ -222,7 +230,7 @@ konstanta `TOTAL_TRASH` di `scripts/minigame_trash.gd`.
 | Scene | Node yang bisa diedit |
 | --- | --- |
 | `intro.tscn` | `Background`, `Sprout/Stem`, `Sprout/LeafL`, `Sprout/LeafR`, `StoryText`, `SkipButton`. |
-| `quiz.tscn` | `Background/Base`, `Background/Rays/Ray1..5`, `Background/Leaves/Leaf1..10`, `Background/Shade`. Warna di-tint sesuai biome. |
+| `quiz.tscn` | `Background` (TextureRect, `assets/ui/results/result_bg.png`). Isi layar dibuat lewat kode, lihat "Layar kuis" di bawah. |
 | `shop.tscn` | `Background/Base`, `Background/Shelves/Shelf1..4`, `Background/Leaves/Leaf1..9`, `Background/Glow`. |
 | `results.tscn` | `Background` (tertutup latar `ResultBoard`), `ConfettiLeaf` (prototipe konfeti; diduplikasi saat menang). |
 
@@ -240,8 +248,8 @@ mini-game (`results.gd`). Dibangun lewat kode (tidak ada node baru di `.tscn`), 
 | `stars_0.png` … `stars_3.png` | rating 0-3 bintang |
 | `btn_retry.png`, `btn_home.png`, `btn_next.png` | ulangi, ke peta, lanjut |
 
-**Kuis:** baris SKOR/TERBAIK. Bintang dari 5 soal: 0-1 benar = 0, 2 = 1, 3 = 2, 4-5 = 3
-(`STAR_THRESHOLDS` 40/60/80% di `quiz.gd`). **0 bintang = kalah**: banner DEFEAT, tombol Lanjut
+**Kuis:** baris SKOR/TERBAIK. Bintang dari 5 soal: 0-1 benar = 0, 2-3 = 1, 4 = 2, 5 = 3
+(`STAR_THRESHOLDS` 40/80/100% di `quiz.gd`). **0 bintang = kalah**: banner DEFEAT, tombol Lanjut
 disembunyikan, muncul syarat lulus ("Jawab minimal N soal…"). Kuis baru dihitung selesai kalau
 minimal 1 bintang; skor terbaik tetap dicatat (`GameState.mark_quiz_done(..., passed)`).
 Lanjut = ke peta.
@@ -268,6 +276,48 @@ saat gagal. Koin dan status "saved" tetap hanya saat menang (`minigame_base._fin
   Kalau gambar papan diganti dengan tata letak kertas berbeda, ukur ulang nilai `*_PX`.
 - Cek tampilan: `tools/screenshot_ui.tscn -- --only=quiz,results`
   (hasil `ui_<tag>_quiz_score_<N>benar.png`, `ui_<tag>_results_1..3/bonus/kalah.png`).
+
+### Layar kuis (`scripts/quiz.gd`)
+
+Mengikuti desain `docs/mockups/quiz_intro.png`, `quiz_soal.png`, `quiz_benar.png`, `quiz_salah.png`.
+Semua panel, warna, dan teks dibuat lewat kode (tidak ada gambar UI khusus kuis); latar =
+`result_bg.png` (node `Background` di `quiz.tscn`, tanpa digelapkan).
+
+- **Intro:** judul putih bergaris tepi hijau tua (Hey Comic), kartu putih "5 soal singkat"
+  (ZT Nature Black), tombol hijau tua "Mulai Kuis" dan "Kembali ke Peta".
+- **Soal:** papan hijau tua "Kuis [nama biome]" + "Soal n dari 5"; panel hijau limau berisi ikon
+  zona biome, teks soal, dan 4 pilihan (grid 2x2, kotak huruf A-D di kiri). Teks pilihan pindah
+  baris otomatis; bila isi lebih tinggi dari layar, kotak gambar yang mengecil (`IMAGE_MAX_H` →
+  `IMAGE_MIN_H`). "Lewati >>" di kanan bawah: dihitung **salah**, lalu kartu jawaban salah.
+- **Kartu jawaban:** bentuk sama untuk benar dan salah, hanya warnanya beda (`CARD_RIGHT` /
+  `CARD_WRONG`). Judul dengan ikon ✓/✗ yang **digambar** (`MarkIcon`; kedua font tidak punya
+  karakter itu), garis pemisah, gambar objek kecil di kiri, "Jawaban kamu: **…**" / "Jawaban yang
+  benar adalah **…**" (tebal, ZT Nature Black), penjelasan, tombol "Lanjut" hijau tua.
+- **Palet** (konstanta `COLOR_*` di atas `quiz.gd`, diambil dari mockup): hijau tua `#155C0B`,
+  panel `#98C018`, teks `#05352B`, tombol pilihan `#044B43`, kotak huruf `#539820`, kartu benar
+  `#EBFF9F`. Kartu salah: latar `#FFDFD3`, judul + garis `#7A1F12`, teks `#4A2A12`, jawaban benar
+  `#1F5F10`.
+
+**Gambar soal** (data di `scripts/biome_data.gd`):
+
+| Kunci | Tampil di | Isi |
+| --- | --- | --- |
+| `"zone_icon"` (per biome) | layar soal, semua soal biome itu (supaya tidak membocorkan jawaban); kartu untuk soal umum | `map/zones/zone_hujan.png`, `zone_sabana.png`; Mangrove sementara `placeholders/zone_mangrove.png` |
+| `"image"` (per soal) | kartu jawaban | sprite objek; kosong = soal umum (cuaca, lokasi, manfaat) |
+
+File yang belum ada tampil sebagai kotak "?" (tidak menulis nama objek). **Taruh file dengan nama
+berikut dan gambar langsung muncul**, tanpa ubah kode:
+
+| File yang ditunggu | Soal |
+| --- | --- |
+| `assets/sprites/plants/rumput_gajah.png` | Sabana: rumput gajah |
+
+Sprite kuis Mangrove (bakau merah, bekantan, api-api) dan ikon zona Mangrove **ditunda** karena
+Mangrove sengaja dikunci; nama file-nya ada di §3 Peta, catatan "Ditunda: Mangrove sengaja dikunci".
+
+- Cek tampilan: `tools/screenshot_quiz.tscn` (cek layout 15 soal x layar soal, kartu benar, kartu
+  salah, Lewati; target `masalah layout: 0`). Hasil `quiz_intro`, `quiz_soal_<biome>`,
+  `quiz_benar`, `quiz_salah`, `quiz_lewati`, `quiz_score_0..5`.
 
 ### Toko (`scripts/shop.gd`)
 

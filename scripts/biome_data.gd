@@ -8,6 +8,13 @@ extends RefCounted
 ##   "options":     4 pilihan, urutan A-D sesuai storyboard
 ##   "answer":      indeks pilihan yang benar (0 = A, 1 = B, 2 = C, 3 = D)
 ##   "explanation": penjelasan yang tampil setelah pemain menjawab
+##   "image":       gambar objek di kartu jawaban (sesudah menjawab). Kosong = soal
+##                  umum (cuaca, lokasi, manfaat): kartu memakai "zone_icon" bioma.
+##                  File yang belum ada tampil sebagai placeholder "?"; taruh file
+##                  dengan nama yang sama dan gambar langsung muncul.
+##
+## "zone_icon" bioma: ikon zona yang tampil di layar soal (sama untuk semua soal
+## bioma itu, supaya gambar tidak membocorkan jawaban).
 
 const BIOMES := {
 	"hujan": {
@@ -18,6 +25,7 @@ const BIOMES := {
 		"briefing": "Lari dari terkaman Harimau Sumatera!",
 		"tutorial": "Tap / tekan Spasi untuk melompat dan menghindar dari harimau!",
 		"minigame_scene": "res://scenes/minigame_runner.tscn",
+		"zone_icon": "res://assets/sprites/map/zones/zone_hujan.png",
 		"sky": Color("15352a"),
 		"far": Color("1f4a37"),
 		"ground": Color("3b2b1a"),
@@ -46,12 +54,14 @@ const BIOMES := {
 				"options": ["Komodo", "Bekantan", "Singa", "Harimau sumatera"],
 				"answer": 3,
 				"explanation": "Harimau sumatera hanya hidup liar di Pulau Sumatera. Kalau hutannya hilang, rumahnya ikut hilang.",
+				"image": "res://assets/sprites/animals/harimau_sumatera.png",
 			},
 			{
 				"q": "Pohon raksasa khas hutan hujan yang menjulang tinggi adalah pohon...",
 				"options": ["Akasia", "Bakau merah", "Meranti", "Kelapa"],
 				"answer": 2,
 				"explanation": "Meranti tumbuh tinggi di tanah yang sangat basah, hangat, dan lembap, dan teduhnya menjadi tempat hidup banyak makhluk.",
+				"image": "res://assets/sprites/map/trees/tree_meranti_1.png",
 			},
 			{
 				"q": "Rafflesia arnoldii dikenal sebagai...",
@@ -63,6 +73,7 @@ const BIOMES := {
 				],
 				"answer": 1,
 				"explanation": "Rafflesia arnoldii tumbuh di lantai hutan hujan, dan bunganya bisa selebar sekitar satu meter.",
+				"image": "res://assets/sprites/plants/rafflesia.png",
 			},
 			{
 				"q": "Mengapa hutan hujan tropis sering disebut \"paru-paru dunia\"?",
@@ -74,6 +85,7 @@ const BIOMES := {
 				],
 				"answer": 0,
 				"explanation": "Lewat fotosintesis, pohon ikut menyaring udara dan menyimpan karbon.",
+				"image": "",
 			},
 			{
 				"q": "Bagaimana cuaca di hutan hujan tropis?",
@@ -85,6 +97,7 @@ const BIOMES := {
 				],
 				"answer": 1,
 				"explanation": "Hujan turun hampir sepanjang tahun, jadi pepohonan bisa tumbuh tinggi dan rapat.",
+				"image": "",
 			},
 		],
 	},
@@ -96,6 +109,7 @@ const BIOMES := {
 		"briefing": "Padamkan api dan jangan biarkan menyebar!",
 		"tutorial": "Tap api sebelum menyebar!",
 		"minigame_scene": "res://scenes/minigame_fire.tscn",
+		"zone_icon": "res://assets/sprites/map/zones/zone_sabana.png",
 		"sky": Color("f0c060"),
 		"far": Color("d8a44a"),
 		"ground": Color("8a6b3f"),
@@ -129,24 +143,28 @@ const BIOMES := {
 				],
 				"answer": 2,
 				"explanation": "Air yang sedikit membuat rumput lebih mudah bertahan daripada pohon besar.",
+				"image": "",
 			},
 			{
 				"q": "Kadal terbesar di dunia yang hidup di padang sabana Nusa Tenggara Timur adalah...",
 				"options": ["Bunglon", "Komodo", "Cicak", "Bekantan"],
 				"answer": 1,
 				"explanation": "Komodo hanya hidup liar di Indonesia, di Nusa Tenggara Timur.",
+				"image": "res://assets/sprites/animals/komodo.png",
 			},
 			{
 				"q": "Rumput tinggi yang menjadi makanan penting bagi mamalia dan herbivora besar di sabana adalah rumput...",
 				"options": ["Laut", "Teki", "Gajah", "Jepang"],
 				"answer": 2,
 				"explanation": "Rumput gajah membuat sabana tetap menjadi habitat bagi mamalia dan herbivora besar.",
+				"image": "res://assets/sprites/plants/rumput_gajah.png",
 			},
 			{
 				"q": "Pohon berkanopi lebar yang tahan kemarau dan tumbuh di padang sabana adalah...",
 				"options": ["Meranti", "Bakau merah", "Akasia", "Api-api"],
 				"answer": 2,
 				"explanation": "Akasia tahan kering, dan teduhnya menjadi tempat berlindung hewan dari terik matahari.",
+				"image": "res://assets/sprites/map/trees/tree_akasia.png",
 			},
 			{
 				"q": "Sabana di Indonesia banyak dijumpai di...",
@@ -158,6 +176,7 @@ const BIOMES := {
 				],
 				"answer": 1,
 				"explanation": "Kemarau yang panjang di Nusa Tenggara membuat padang rumput lebih mudah tumbuh daripada hutan lebat.",
+				"image": "",
 			},
 		],
 	},
@@ -169,6 +188,9 @@ const BIOMES := {
 		"briefing": "Tarik sampah sampai bersih!",
 		"tutorial": "Tarik sampah ke luar dari akar bakau!",
 		"minigame_scene": "res://scenes/minigame_trash.tscn",
+		# Sementara placeholder; ganti ke res://assets/sprites/map/zones/zone_mangrove.png
+		# bila gambar final sudah ada.
+		"zone_icon": "res://assets/placeholders/zone_mangrove.png",
 		"sky": Color("8fc7c2"),
 		"far": Color("5f9e9a"),
 		"ground": Color("5b4632"),
@@ -197,12 +219,14 @@ const BIOMES := {
 				"options": ["Meranti", "Akasia", "Bakau merah", "Rumput gajah"],
 				"answer": 2,
 				"explanation": "Akar tunjang membuat bakau merah kokoh, tidak mudah tumbang walau diterjang pasang surut dan angin laut.",
+				"image": "res://assets/sprites/plants/bakau_merah.png",
 			},
 			{
 				"q": "Monyet berhidung panjang yang hidup di hutan mangrove adalah...",
 				"options": ["Bekantan", "Zebra", "Pinguin", "Singa"],
 				"answer": 0,
 				"explanation": "Bekantan memakan daun dan buah dari pepohonan mangrove. Kalau mangrove rusak, tempat tinggal dan makanannya ikut hilang.",
+				"image": "res://assets/sprites/animals/bekantan.png",
 			},
 			{
 				"q": "Pohon api-api bersama pohon mangrove lainnya menjadi benteng pantai karena...",
@@ -214,6 +238,7 @@ const BIOMES := {
 				],
 				"answer": 3,
 				"explanation": "Akar mangrove menahan gelombang, jadi daratan di belakangnya terlindung dari hantaman ombak.",
+				"image": "res://assets/sprites/plants/api_api.png",
 			},
 			{
 				"q": "Apa yang terjadi di hutan mangrove setiap hari?",
@@ -225,6 +250,7 @@ const BIOMES := {
 				],
 				"answer": 1,
 				"explanation": "Air laut naik-turun setiap hari, makanya akar mangrove harus kokoh mencengkeram lumpur.",
+				"image": "",
 			},
 			{
 				"q": "Hutan mangrove di Indonesia banyak dijumpai di...",
@@ -236,6 +262,7 @@ const BIOMES := {
 				],
 				"answer": 0,
 				"explanation": "Mangrove tumbuh di pesisir, di tempat air laut dan air sungai bertemu.",
+				"image": "",
 			},
 		],
 	},
