@@ -269,7 +269,7 @@ konstanta `TOTAL_TRASH` di `scripts/minigame_trash.gd`.
 | --- | --- |
 | `intro.tscn` | `Background`, `Sprout/Stem`, `Sprout/LeafL`, `Sprout/LeafR`, `StoryText`, `SkipButton`. |
 | `quiz.tscn` | `Background` (TextureRect, `assets/ui/results/result_bg.png`). Isi layar dibuat lewat kode, lihat "Layar kuis" di bawah. |
-| `shop.tscn` | `Background/Base`, `Background/Shelves/Shelf1..4`, `Background/Leaves/Leaf1..9`, `Background/Glow`. |
+| `shop.tscn` | `Background` (TextureRect, `assets/ui/shop/shop_bg.png`), `Items/Bibit`, `Items/SuperPupuk`, `Items/Kompos` (barang kios; posisi, ukuran, gambar aman diubah, **jangan ubah `item_id`**). Lihat "Toko" di bawah. |
 | `results.tscn` | `Background` (tertutup latar `ResultBoard`), `ConfettiLeaf` (prototipe konfeti; diduplikasi saat menang). |
 
 ### Layar hasil: kuis dan mini-game (komponen `scripts/result_board.gd`)
@@ -357,20 +357,62 @@ Mangrove sengaja dikunci; nama file-nya ada di §3 Peta, catatan "Ditunda: Mangr
   salah, Lewati; target `masalah layout: 0`). Hasil `quiz_intro`, `quiz_soal_<biome>`,
   `quiz_benar`, `quiz_salah`, `quiz_lewati`, `quiz_score_0..5`.
 
-### Toko (`scripts/shop.gd`)
+### Toko kios (`scripts/shop.gd`, `scripts/shop_item.gd`)
 
-Toko sekarang **satu halaman** dengan tiga item:
+Toko berupa **kios**: barang di kios bisa diklik/ketuk. Acuan posisi dan ukuran barang:
+`docs/mockups/shop_full.png` (botol dan karung kuning kecil di mockup bukan barang dijual).
 
-| Item | Harga | Efek | Minimal | Maksimal |
-| --- | --- | --- | --- | --- |
-| Bibit Pohon | 40 koin | Menanam 1 pohon, kesuburan +1 | 1 | 24 |
-| Pupuk Kompos | 60 koin | Kesuburan +1 | 1 | 4 |
-| Super Pupuk | 110 koin | Kesuburan +3 | 1 | 2 |
+| Item | Harga | Efek | Minimal | Maksimal | Node | Gambar |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bibit Pohon | 40 koin | Menanam 1 pohon, kesuburan +1 | 1 | 24 | `Items/Bibit` (nampan tengah) | `item_bibit.png` |
+| Pupuk Kompos | 60 koin | Kesuburan +1 | 1 | 4 | `Items/Kompos` (tanah depan kiri) | `item_kompos.png` |
+| Super Pupuk | 110 koin | Kesuburan +3 | 1 | 2 | `Items/SuperPupuk` (nampan kanan) | `item_super_pupuk.png` |
 
-Batas pembelian ada di `GameState.PURCHASE_LIMITS`. Tombol berubah jadi
-**Maks** dan nonaktif saat batas item tercapai. Progres tampil di tiap baris
-(mis. `Dibeli 3/24`). Peta baru menghijau setelah pemain membeli **bibit dan
-pupuk**. Semua area memakai satu jenis bibit yang sama.
+Batas pembelian ada di `GameState.PURCHASE_LIMITS`. Peta baru menghijau setelah pemain membeli
+**bibit dan pupuk**. Semua area memakai satu jenis bibit yang sama.
+
+**Gambar** (`assets/ui/shop/`, ganti dengan **menimpa file bernama sama**):
+
+- `shop_bg.png`: latar kios kosong (1440x1024). Import **Lossy** (file asli ±2 MB, hasil import
+  ±115 KB), filter Linear. Dipasang mode *keep aspect covered*: menutupi layar 640x360 tanpa
+  gepeng, kios tetap di tengah, ±47 px atas dan bawah gambar terpotong. Kalau ukuran/rasio
+  gambar berubah, posisi barang ikut bergeser: cek ulang dengan `--only=shop`.
+- `item_*.png`: barang, terpotong pas di barangnya (latar transparan). Import dengan mipmap,
+  filter Linear+Mipmap (gambar diperkecil ±0,2x). **Area klik mengikuti bentuk gambar**: piksel
+  dengan alpha < 0,1 tidak bisa diklik (`ShopItem.ALPHA_THRESHOLD`).
+
+**Posisi barang** (piksel layar 640x360): Bibit (262, 201) 115x48, Super Pupuk (378, 192) 72x58,
+sama dengan mockup (selisih < 1 px). Kompos (198, 266) 124x91: **sengaja 10 px lebih tinggi**
+dari mockup, karena di mockup bagian bawahnya jatuh di luar layar setelah latar dipotong; proporsi
+kompos dijaga (di mockup sedikit gepeng). Geser barang di editor (node `Items/*`); jaga
+`stretch_mode` = Keep Aspect Centered.
+
+**Perilaku:**
+
+- Sorot (mouse): barang membesar 1,05x dari tengah bawah + label kecil nama dan harga di atasnya.
+  Mode sentuh (`SpeechBubble.touch_mode`, ikut input terakhir): tanpa sorot, ketuk langsung popup.
+- Klik/ketuk: popup kecil di atas barang (ekor menunjuk barang) berisi nama, deskripsi, harga,
+  "Dibeli x dari y", tombol Beli, dan tombol X. Popup digeser supaya tidak menutupi barang lain
+  atau HUD (kompos: bergeser ke kiri) dan tidak naik ke pita pesan (`POPUP_MIN_TOP`). Tutup: X,
+  Esc, atau klik area kosong.
+- Koin kurang: barang bergoyang, kapsul koin bergoyang + merah, pesan "Koin belum cukup...".
+  Gerak barang selalu relatif ke posisi istirahat dan tween lama di-kill, jadi spam klik aman.
+- Batas tercapai: barang redup + label "Habis". Tetap bisa diklik; di popup tombol jadi "Habis"
+  (nonaktif) + "Batas beli sudah tercapai."
+- Beli berhasil: sfx `buy`, barang melompat, pesan lama dihapus, lalu 0,35 dtk kemudian kartu acak
+  muncul (selama jeda klik Beli diabaikan). Setelah "Simpan", tombol Kartu berkedip.
+- HUD: Kembali (kiri atas), judul kecil "Toko Hutan" (tengah atas), kapsul koin (kanan atas,
+  ditambatkan ulang tiap angka berubah), tombol **Kartu** di bawahnya: membuka/menutup panel
+  **Koleksi Kartu** (kanan, x 466-630, tidak menutupi barang; pasang/lepas kartu). Popup barang
+  dan panel kartu tidak terbuka bersamaan. Pita petunjuk di kiri bawah ("Klik/Ketuk barang untuk
+  membeli" + "Beli 1 bibit dan 1 pupuk apa saja supaya peta mulai hijau!"), karena kompos
+  menempati tengah bawah sampai tepi layar. Semua teks di atas panel gelap semi-transparan.
+- Cek tampilan: `tools/screenshot_ui.tscn -- --only=shop` (target `toko: masalah layout: 0`;
+  hasil `ui_<tag>_shop_awal`, `shop_sorot_<id>`, `shop_popup_<id>`, `shop_koin_kurang`,
+  `shop_habis`, `shop_popup_habis`, `shop_beli_lompat`, `shop_beli_kartu`, `shop_kartu`,
+  `shop_sentuh`, `shop_banding_mockup` = mockup ditumpuk 50%) dan `--only=shop_spam` (Beli
+  di-spam saat koin 0; target `toko spam: OK`). Tes beli menulis save, tapi save dicadangkan
+  dan dikembalikan otomatis.
 
 ## 9. Font
 
