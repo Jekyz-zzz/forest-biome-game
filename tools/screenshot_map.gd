@@ -9,6 +9,11 @@ extends Node
 ## selesai berubah. Jadi save asli ikut tertimpa kondisi terakhir: cadangkan
 ## %APPDATA%/Godot/app_userdata/Rimbana/kebangkitan_save.json sebelum
 ## menjalankan dan kembalikan sesudahnya.
+## Bayangan ikon zona (ArtShadow + GroundShadow, biome_zone.gd): ada, di
+## belakang Art, zona tetap seukuran scene, dan dalam pose diam/hover/tekan
+## bayangan maupun gambar tidak mengubah piksel label nama/status zona atau
+## titik-titik jalur kuning (beda gambar dengan vs tanpa bayangan/gambar).
+## Gambar pose: map_<kondisi>_<pose>.png.
 ## Juga mengecek tombol rumah "Menu Utama" (TopBar/MainMenuButton) dan nama
 ## zona di tiap kondisi, lalu mencetak "masalah layout: N" (target 0).
 ## Hasil: screenshots/debug/map_<kondisi>.png, lalu game keluar sendiri.
@@ -52,6 +57,7 @@ func _ready() -> void:
 		print("[screenshot_map] %s  stage=%d  -> %s (%s)" % [
 			c["name"], GameState.get_map_stage(), path, error_string(err)])
 		_check_layout(map, String(c["name"]))
+		await _check_zone_shadows(map, String(c["name"]))
 		map.queue_free()
 		await get_tree().process_frame
 
@@ -158,6 +164,172 @@ func _check_zone_titles(map: Node, case_name: String) -> void:
 		if sr.end.y > zr.end.y + 0.5 or not screen.encloses(tr) or not screen.encloses(sr):
 			_fail(case_name, "nama/status zona %s keluar kotak zona atau layar" % z.biome_id)
 	print("[screenshot_map] %s: nama zona: %s" % [case_name, "; ".join(parts)])
+
+
+## Kotak zona di map.tscn (offset kiri, atas, kanan, bawah); tidak boleh berubah.
+const ZONE_RECTS := {
+	"ZoneHujan": Rect2(284, 38, 107, 102),
+	"ZoneSabana": Rect2(148, 171, 92, 116),
+	"ZoneMangrove": Rect2(431, 202, 100, 115),
+}
+## Kondisi yang dicek pikselnya dalam tiap pose (lambat), dan jarak px desain
+## di sekeliling kotak zona yang dipindai.
+const POSE_CASES := ["stage0", "stage3"]
+const ZONE_SCAN_MARGIN := 24.0
+## Warna titik-titik jalur di latar peta (#fde45a).
+const PATH_COLOR := Color("fde45a")
+## Pose zona: skala dan putaran (pengali _tilt) seperti animasi biome_zone.gd:
+## hover 1,06 + miring, tekan (klik) 1,08.
+const ZONE_POSES := [
+	{"name": "diam", "scale": 1.0, "tilt": 0.0},
+	{"name": "hover", "scale": 1.06, "tilt": 1.0},
+	{"name": "tekan", "scale": 1.08, "tilt": 0.0},
+]
+
+
+func _check_zone_shadows(map: Node, case_name: String) -> void:
+	var zones: Array[BiomeZone] = []
+	for z in map.get_node("Zones").get_children():
+		if z is BiomeZone:
+			zones.append(z)
+	var parts: Array[String] = []
+	for z in zones:
+		var want: Rect2 = ZONE_RECTS.get(str(z.name), Rect2())
+		var zr := Rect2(z.position, z.size)
+		if not zr.is_equal_approx(want):
+			_fail(case_name, "kotak %s berubah: %s, scene %s" % [z.name, zr, want])
+		var art := z.get_node("Art") as TextureRect
+		var sh := z.get_node_or_null("ArtShadow") as TextureRect
+		var gr := z.get_node_or_null("GroundShadow") as TextureRect
+		if sh == null or gr == null or not sh.visible or not gr.visible:
+			_fail(case_name, "%s tanpa bayangan (ArtShadow/GroundShadow)" % z.name)
+			continue
+		if not (gr.get_index() < sh.get_index() and sh.get_index() < art.get_index()):
+			_fail(case_name, "%s: urutan bayangan salah (harus GroundShadow, ArtShadow, Art)" % z.name)
+		if sh.mouse_filter != Control.MOUSE_FILTER_IGNORE or gr.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			_fail(case_name, "%s: bayangan menangkap mouse" % z.name)
+		var title_top := (z.get_node("Content") as Control).position.y
+		if sh.position.y + sh.size.y > title_top + 0.01 or gr.position.y + gr.size.y > title_top + 0.01:
+			_fail(case_name, "%s: kotak bayangan turun ke judul (y %.1f / %.1f, judul %.1f)" % [
+				z.name, sh.position.y + sh.size.y, gr.position.y + gr.size.y, title_top])
+		var fade := 0.0
+		if art.material is ShaderMaterial:
+			fade = float((art.material as ShaderMaterial).get_shader_parameter("bottom_fade"))
+		if (z.biome_id == "sabana") != (fade > 0.0):
+			_fail(case_name, "%s: pudar bawah %.2f (hanya Sabana yang terpotong di tepi bawah)" % [z.name, fade])
+		# Tabel cadangan (untuk web) harus sama dengan isi gambar sebenarnya.
+		var img := art.texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var file := art.texture.resource_path.get_file()
+		var table: Variant = BiomeZone.ART_USED_RECTS.get(file)
+		if table == null or table != img.get_used_rect():
+			_fail(case_name, "BiomeZone.ART_USED_RECTS[\"%s\"] = %s, gambar %s" % [file, table, img.get_used_rect()])
+		parts.append("%s pudar %.2f elips %s" % [z.biome_id, fade, Rect2(gr.position, gr.size)])
+	print("[screenshot_map] %s: bayangan zona: %s" % [case_name, "; ".join(parts)])
+
+	# Cek piksel (lambat) hanya di peta gersang dan hijau penuh.
+	if not case_name in POSE_CASES:
+		return
+	# Kursor mouse sungguhan bisa memicu animasi hover di tengah cek: matikan
+	# input mouse zona dan hentikan tween-nya selama cek pose.
+	for z in zones:
+		z.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if z._anim_tween != null and z._anim_tween.is_valid():
+			z._anim_tween.kill()
+	for pose in ZONE_POSES:
+		for z in zones:
+			z.scale = Vector2.ONE * float(pose["scale"])
+			z.rotation = z._tilt * float(pose["tilt"])
+		var full := await _grab()
+		# Skala dari gambar tangkapan (ukuran tekstur viewport tidak selalu sama).
+		var k := full.get_width() / 640.0
+		var regions: Array[Rect2i] = []
+		for z in zones:
+			var r := z.get_global_rect().grow(ZONE_SCAN_MARGIN)
+			regions.append(Rect2i(Rect2(r.position * k, r.size * k)))
+		_set_zone_parts(zones, ["ArtShadow", "GroundShadow"], false)
+		var no_shadow := await _grab()
+		_set_zone_parts(zones, ["Art"], false)
+		var bare := await _grab()
+		_set_zone_parts(zones, ["ArtShadow", "GroundShadow", "Art"], true)
+		full.save_png(ProjectSettings.globalize_path("%s/map_%s_%s.png" % [OUT_DIR, case_name, pose["name"]]))
+		var label_boxes: Array = []
+		for z in zones:
+			for path in ["Content/Title", "Content/StatusRow/Status"]:
+				label_boxes.append(_label_box(z.get_node(path) as Control, k))
+		# Bayangan: beda full vs no_shadow. Gambar + bayangan: beda full vs bare.
+		var sh_hits := _diff_hits(full, no_shadow, no_shadow, label_boxes, regions)
+		var all_hits := _diff_hits(full, bare, bare, label_boxes, regions)
+		print("[screenshot_map] %s %s: bayangan kena label %d px, titik jalur %d px; gambar+bayangan kena label %d px, titik jalur %d px (titik jalur terpindai %d px)" % [
+			case_name, pose["name"], sh_hits[0], sh_hits[1], all_hits[0], all_hits[1], all_hits[2]])
+		if sh_hits[0] + sh_hits[1] + all_hits[0] + all_hits[1] > 0:
+			_fail(case_name, "pose %s: bayangan/gambar zona menimpa label atau titik jalur" % pose["name"])
+	for z in zones:
+		z.scale = Vector2.ONE
+		z.rotation = 0.0
+		z.mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _grab() -> Image:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
+func _set_zone_parts(zones: Array[BiomeZone], names: Array, on: bool) -> void:
+	for z in zones:
+		for n in names:
+			var c := z.get_node_or_null(n) as CanvasItem
+			if c != null:
+				c.visible = on
+
+
+## Kotak label untuk cek piksel: [transform px gambar -> lokal label, kotak
+## lokal]. Ikut skala/putaran zona. Kotak diciutkan LABEL_EDGE px desain
+## supaya piksel tepi yang hanya tersentuh setengah (antialias) tidak dihitung.
+const LABEL_EDGE := 0.5
+
+
+func _label_box(c: Control, k: float) -> Array:
+	# px gambar -> px desain (bagi k) -> lokal label (invers transform global).
+	var to_local := c.get_global_transform().affine_inverse() \
+		* Transform2D(0.0, Vector2.ONE / k, 0.0, Vector2.ZERO)
+	return [to_local, Rect2(Vector2.ZERO, c.size).grow(-LABEL_EDGE)]
+
+
+## [px berbeda di dalam kotak label, px berbeda yang di gambar dasar = titik
+## jalur, jumlah px titik jalur di wilayah pindai (bukti cek peka)].
+## Beda = selisih kanal > 2,5/255.
+func _diff_hits(a: Image, b: Image, base: Image, label_boxes: Array, regions: Array[Rect2i]) -> Array[int]:
+	var on_label := 0
+	var on_path := 0
+	var path_seen := 0
+	var tol := 2.5 / 255.0
+	# Wilayah zona tidak bertumpuk (zona berjauhan), jadi tiap piksel sekali.
+	var img_rect := Rect2i(Vector2i.ZERO, a.get_size())
+	for reg_raw in regions:
+		var reg := reg_raw.intersection(img_rect)
+		for y in range(reg.position.y, reg.end.y):
+			for x in range(reg.position.x, reg.end.x):
+				var cp := base.get_pixel(x, y)
+				var is_path := absf(cp.r - PATH_COLOR.r) + absf(cp.g - PATH_COLOR.g) + absf(cp.b - PATH_COLOR.b) < 0.08
+				if is_path:
+					path_seen += 1
+				var ca := a.get_pixel(x, y)
+				var cb := b.get_pixel(x, y)
+				if absf(ca.r - cb.r) <= tol and absf(ca.g - cb.g) <= tol and absf(ca.b - cb.b) <= tol:
+					continue
+				var pt := Vector2(x + 0.5, y + 0.5)
+				for box in label_boxes:
+					if (box[1] as Rect2).has_point((box[0] as Transform2D) * pt):
+						on_label += 1
+						break
+				if is_path:
+					on_path += 1
+	return [on_label, on_path, path_seen]
 
 
 ## Bagian judul yang benar-benar tergambar (TextureRect keep aspect centered).
