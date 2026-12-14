@@ -62,9 +62,6 @@ const HOME_CENTER_Y_PX := 1059.0
 const UNIFORM_BUTTON_COUNT := 2
 const UNIFORM_CENTER_Y_PX := 1086.0
 
-## Cache: file tombol -> pecahan kanvas yang benar-benar terisi gambar.
-static var _art_fill_cache := {}
-
 var _won := true
 var _stars := 0
 var _rows: Array = []
@@ -247,9 +244,9 @@ func _build_buttons(board: Control) -> void:
 
 
 ## Ukuran kotak tiap tombol (piksel layar). Biasanya "size" dari spec x _k
-## (rumah lebih besar di tengah baris 3 tombol). Pada baris 2 tombol, kotak
-## disesuaikan dengan area gambar yang terlihat supaya semua tombol tampak
-## sama besar, walau padding transparan tiap PNG berbeda.
+## (rumah lebih besar di tengah baris 3 tombol). Pada baris 2 tombol, semua
+## tombol memakai kotak terbesar supaya tampak sama besar (gambar tombol
+## mengisi penuh kanvasnya, termasuk bingkai putih).
 func _button_sides() -> Array[float]:
 	var sides: Array[float] = []
 	for spec in _buttons:
@@ -257,31 +254,11 @@ func _button_sides() -> Array[float]:
 	if _buttons.size() != UNIFORM_BUTTON_COUNT:
 		return sides
 	var target := 0.0
-	for i in _buttons.size():
-		target = maxf(target, sides[i] * _art_fill(String(_buttons[i]["file"])))
-	for i in _buttons.size():
-		sides[i] = target / _art_fill(String(_buttons[i]["file"]))
+	for side in sides:
+		target = maxf(target, side)
+	for i in sides.size():
+		sides[i] = target
 	return sides
-
-
-## Pecahan kanvas gambar tombol yang tidak transparan (sisi terpanjang).
-static func _art_fill(file: String) -> float:
-	if _art_fill_cache.has(file):
-		return _art_fill_cache[file]
-	var fill := 1.0
-	var tex := load(RESULT_DIR + file) as Texture2D
-	var img := tex.get_image() if tex != null else null
-	if img != null and img.get_width() > 0:
-		if img.is_compressed():
-			img.decompress()
-		var used := img.get_used_rect()
-		if used.size.x > 0 and used.size.y > 0:
-			fill = maxf(
-				float(used.size.x) / img.get_width(),
-				float(used.size.y) / img.get_height()
-			)
-	_art_fill_cache[file] = fill
-	return fill
 
 
 func _texture(file: String) -> TextureRect:
