@@ -73,7 +73,8 @@ const HINT_NEXT := "Lanjut"
 const HINT_SKIP_TOUCH := "Ketuk untuk lewati"
 const HINT_NEXT_TOUCH := "Ketuk untuk lanjut"
 const TUTORIAL_TEXT := "Tekan E atau klik gelembung untuk lanjut"
-const TUTORIAL_TEXT_TOUCH := "Ketuk gelembung untuk lanjut"
+## Versi sentuh menyebut tombol "Lanjut" di kanan bawah (scripts/touch_controls.gd).
+const TUTORIAL_TEXT_TOUCH := "Ketuk gelembung atau tombol Lanjut"
 
 const SPEAKER_ICON_PATH := "res://assets/ui/buttons/btn_speaker.png"
 const SPEAKER_ICON_SIZE := 16.0
@@ -91,6 +92,11 @@ const TUTORIAL_TEXT_COLOR := Color("fbf1d6")
 ## mouse (ikon [E]). Nilai awal sebelum ada input: ada layar sentuh atau tidak.
 ## Static supaya tetap diingat antar-scene.
 static var touch_mode := DisplayServer.is_touchscreen_available()
+## Waktu (ms) sentuhan terakhir. Klik mouse "asli" yang datang tidak lama
+## sesudahnya diabaikan: sebagian browser HP mengirim klik tiruan setelah tap,
+## yang kalau dihitung akan menyembunyikan tombol sentuh.
+static var _last_touch_ms := -100000
+const MOUSE_AFTER_TOUCH_MS := 800
 
 ## Batas atas gelembung (di bawah baris HUD). Diisi explore.gd.
 var min_top := 44.0
@@ -312,6 +318,7 @@ func _build_speaker() -> void:
 	_speaker.tooltip_text = "Dengarkan lagi"
 	_speaker.set_meta(&"sfx", &"")  # tanpa bunyi klik, langsung voice over
 	_speaker.pressed.connect(func() -> void: replay_requested.emit())
+	UI.ensure_touch_hit(_speaker)
 	# Anak dari kolom teks, tapi diposisikan manual (bukan bagian VBox).
 	_title.add_child(_speaker)
 
@@ -490,6 +497,22 @@ func is_tutorial_showing() -> bool:
 	return _is_open and _tutorial_on
 
 
+enum NextAction { NONE, SKIP, NEXT }
+
+## Apa yang terjadi bila advance() dipanggil sekarang (sama dengan petunjuk di
+## kanan bawah): SKIP = tampilkan sisa ketikan ("Lewati"), NEXT = halaman
+## berikutnya / tutup tutorial ("Lanjut"), NONE = tidak ada. Dipakai tombol
+## sentuh "Lanjut" (scripts/touch_controls.gd).
+func next_action() -> NextAction:
+	if not _is_open or _paused:
+		return NextAction.NONE
+	if _shown < float(_page_len):
+		return NextAction.SKIP
+	if _page + 1 < _pages.size() or _tutorial_on:
+		return NextAction.NEXT
+	return NextAction.NONE
+
+
 func _process(delta: float) -> void:
 	if not _is_open:
 		return
@@ -515,11 +538,16 @@ static func note_input(event: InputEvent) -> bool:
 	var before := touch_mode
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		touch_mode = true
+		_last_touch_ms = Time.get_ticks_msec()
 	elif event is InputEventKey or event is InputEventJoypadButton:
 		touch_mode = false
 	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
-		# Klik/gerak mouse asli (bukan tiruan dari sentuhan).
-		touch_mode = false
+		# Klik/gerak mouse asli (bukan tiruan dari sentuhan). Diabaikan bila
+		# mouse sedang dipakai sebagai jari (emulate_touch_from_mouse, untuk tes)
+		# atau datang tepat setelah sentuhan (klik tiruan browser HP).
+		if not Input.emulate_touch_from_mouse \
+				and Time.get_ticks_msec() - _last_touch_ms > MOUSE_AFTER_TOUCH_MS:
+			touch_mode = false
 	return touch_mode != before
 
 

@@ -24,5 +24,9 @@ static func add_beside(parent: Node, pause_btn: Control, on_press: Callable) -> 
 	b.focus_mode = Control.FOCUS_NONE
 	b.position = Vector2(pause_btn.position.x - GAP - side, pause_btn.position.y)
 	b.pressed.connect(on_press)
+	# Area sentuh 44 px (UI.TOUCH_MIN) diperluas ke kiri seperlunya supaya tidak
+	# masuk ke tombol Jeda yang hanya berjarak GAP px.
+	var grow := maxf(0.0, (UI.TOUCH_MIN - side) * 0.5)
+	b.set(&"hit_shift", Vector2(minf(0.0, GAP - grow), 0.0))
 	parent.add_child(b)
 	return b

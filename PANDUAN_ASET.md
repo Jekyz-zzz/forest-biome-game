@@ -265,6 +265,44 @@ Catatan:
   tumpang-tindih HUD dari alpha gambar).
 - Area pemicu (70x200, dibuat di `_build_gate()`) tidak bergantung pada gambar; Binar terpicu di x≈3045.
 
+### Posisi awal Binar dan tombol sentuh (`scripts/explore.gd`, `scripts/touch_controls.gd`)
+- Binar mulai di x = maks(`PlayerStart`, `PLAYER_START_X` 200) untuk semua pemain. `PlayerStart`
+  di scene tetap x 100; di x 100 Binar tertutup tombol sentuh kiri bawah. Objek pertama (x 620)
+  baru terpicu di x ±528, kamera tetap dibatasi `CAMERA_EDGE_INSET` (tanpa sisi hitam).
+- Tombol sentuh dibuat script (tidak ada node di scene), semua digambar kode dengan gaya kayu/krem
+  (warna di konstanta `FACE`, `EDGE`, `INK` di `touch_controls.gd`):
+
+  | Tombol | Kotak (px desain 640x360) | Fungsi |
+  | --- | --- | --- |
+  | ← / → | (18,290) dan (86,290), 56x56 | tahan = jalan (aksi `move_left` / `move_right`) |
+  | Lompat | (566,290), 56x56 | aksi `jump`; bisa bersamaan dengan jari lain (multitouch) |
+  | Lanjut / Lewati | (478,290), 76x56 | = tombol E di gelembung; tampil hanya bila `SpeechBubble.next_action()` bukan NONE |
+
+  Zona sentuh jauh lebih besar dari gambar (`ZONE_TOP` 262 sampai tepi bawah layar; ← dari tepi kiri
+  layar, batas ←/→ di tengah celah, → sampai 24 px di kanannya, Lompat sampai tepi kanan layar, batas
+  Lanjut/Lompat di tengah celah) supaya ketukan cepat yang meleset tetap kena; jari yang bergeser
+  masuk ke panah dari luar ikut menekan. Gelembung selalu di atas kepala Binar, jadi tidak tertimpa.
+  `action_press`/`action_release` dipanggil langsung saat jari turun/naik (jeda sama dengan keyboard:
+  2 frame fisika). Ketukan yang turun dan naik sebelum ada langkah fisika (fps HP turun) dilepas di
+  langkah berikutnya, jadi Binar tetap melangkah. Ukuran 56 px dipilih karena layar 640x360
+  diperbesar min(lebar/640, tinggi/360) kali; di HP mendatar (tinggi ±330-412 dp) 56 px = ±51-64 dp.
+  Alpha 0,72, ditekan 0,95, menimpa Binar 0,30 (tetap bisa ditekan).
+- Tampil hanya bila input terakhir sentuhan (`SpeechBubble.touch_mode`, diisi `note_input()`) dan Binar
+  bisa dikendalikan; disembunyikan selama menu Jeda, konfirmasi, popup gerbang, briefing. Keyboard /
+  mouse asli menyembunyikannya lagi (klik mouse < 0,8 dtk setelah sentuhan diabaikan).
+- Petunjuk atas layar versi sentuh: `HINT_TOUCH` di `explore.gd`; versi keyboard tetap `"hint"` di
+  `biome_data.gd`. Petunjuk gelembung versi sentuh: `HINT_*_TOUCH` dan `TUTORIAL_TEXT_TOUCH` di
+  `speech_bubble.gd`. Cara Main versi sentuh: `HOWTO_TOUCH` di `settings_popup.gd`.
+
+### Area sentuh tombol kecil (`scripts/touch_hit.gd`, `UI.ensure_touch_hit`)
+- Semua tombol yang dibuat lewat `UI.button`, `UI.style_button`, `UI.image_button`, atau memakai
+  `UI.add_hover_motion` otomatis punya area sentuh minimal `UI.TOUCH_MIN` (44 px) di sekeliling
+  gambarnya, tanpa mengubah tampilan. Tombol lain: panggil `UI.ensure_touch_hit(tombol)` (mis. KREDIT
+  di menu utama, ikon suara gelembung). Ikon Ulangi menggeser area sentuhnya ke kiri (`hit_shift`)
+  supaya tidak masuk ke tombol Jeda. Tombol X Pengaturan: `CLOSE_HIT_SIZE` 44.
+- Cek: `tools/test_sentuh.tscn` (lihat §5 runner dan bagian tes di CLAUDE.md), target
+  `sentuh: masalah layout: 0`.
+
 ## 5. Mini-game Hutan Hujan (`scenes/minigame_runner.tscn`)
 
 Node yang bisa diedit:
@@ -297,6 +335,11 @@ Inspector root **MinigameRunner**:
 | `parallax_factors` | Kecepatan gulir tiap lapisan `Parallax`, sebagai pecahan dari kecepatan lari (default BG_Decor 0.12, Middle_Decor 0.30, Foreground 0.55). Latar berhenti saat Jeda, game over, selesai, dan kartu Freeze. |
 | `tiger_creep_base`, `tiger_creep_bonus` | Kecepatan harimau mendekat. |
 | `jump_velocity` | Kekuatan lompat (makin negatif makin tinggi). Bawaan = konstanta `RUNNER_JUMP_VELOCITY` (-430), sengaja tidak ikut lompatan explore Binar 1.5x supaya jarak rintangan tersempit tetap bisa dilompati (alasan di komentar script). |
+
+**Lompat dengan sentuhan / mouse:** ketuk atau klik di mana saja di area permainan (tahan = terus
+melompat). Ketukan yang mengenai tombol HUD (Jeda, Ulangi, tombol menu Jeda) dipakai tombolnya dan
+tidak membuat Binar melompat (`_unhandled_input` di `minigame_runner.gd`). Runner sengaja tanpa
+tombol Lompat di layar: tombol di kanan bawah akan menutupi rintangan yang datang.
 
 ## 6. Mini-game Api (`scenes/minigame_fire.tscn`)
 
