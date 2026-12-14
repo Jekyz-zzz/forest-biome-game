@@ -211,8 +211,7 @@ func _shot_quiz() -> void:
 	add_child(q)
 	await _settle()
 	await _shot("quiz_intro")
-	q._index = 0
-	q._show_question()
+	q._start_quiz()  # soal diundi saat kuis dimulai (draw_questions)
 	await _settle()
 	_hover(q._option_buttons[0])
 	await get_tree().create_timer(0.4).timeout
