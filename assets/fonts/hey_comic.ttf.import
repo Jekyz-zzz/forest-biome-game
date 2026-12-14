@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://lo6khkm64a81"
-path="res://.godot/imported/MagicSound.ttf-dc380590a4b3d00dc72977a0714c8758.fontdata"
+uid="uid://dm3a0mvyiglum"
+path="res://.godot/imported/hey_comic.ttf-1cd55317cadca5afe2515d29cc857138.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/MagicSound.ttf"
-dest_files=["res://.godot/imported/MagicSound.ttf-dc380590a4b3d00dc72977a0714c8758.fontdata"]
+source_file="res://assets/fonts/hey_comic.ttf"
+dest_files=["res://.godot/imported/hey_comic.ttf-1cd55317cadca5afe2515d29cc857138.fontdata"]
 
 [params]
 

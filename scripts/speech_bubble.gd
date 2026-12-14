@@ -4,7 +4,7 @@ extends Control
 ## yang menunjuk ke objek (teks dialog ditulis sebagai objek yang berbicara).
 ##
 ## Susunan seperti kotak dialog RPG: kiri gambar objek, kanan nama objek
-## (MagicSound) dan teks penjelasan (font biasa) maksimal MAX_LINES baris per
+## (font judul, Hey Comic) dan teks penjelasan (font teks, ZT Nature) maksimal MAX_LINES baris per
 ## halaman. Teks muncul bertahap (efek mengetik). Kalau voice over objek sedang
 ## diputar, kecepatan mengetik dan pergantian halaman mengikuti voice; kalau
 ## tidak (sudah pernah didengar atau Efek Suara dimatikan), halaman hanya
@@ -159,7 +159,7 @@ func _ready() -> void:
 	_content.add_child(col)
 
 	_title = Label.new()
-	_title.theme_type_variation = &"TitleLabel"  # MagicSound (label pendek)
+	_title.theme_type_variation = &"TitleLabel"  # font judul (label pendek)
 	_title.add_theme_font_size_override("font_size", TITLE_SIZE)
 	_title.add_theme_color_override("font_color", TEXT_COLOR)
 	_title.clip_text = true

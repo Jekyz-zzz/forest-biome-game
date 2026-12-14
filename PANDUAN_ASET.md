@@ -41,8 +41,8 @@ di scene:
 | --- | --- |
 | Gambar latar | Timpa `assets/ui/main_menu_bg.png`. Rasio 45:32 (2880x2048). Jendela menu otomatis memakai rasio yang sama, jadi gambar tidak ter-crop. |
 | Tombol PLAY / SETTING / EXIT | Node `Planks/PlayButton`, `Planks/SettingButton`, `Planks/ExitButton`. Area tombol menutupi seluruh papan (ekor sampai ujung panah) dan `rotation` mengikuti kemiringan papan; `pivot_offset` = tengah badan papan. Posisi teks di tengah badan papan diatur lewat metadata `text_margin_left` / `text_margin_right` (Inspector → Metadata). |
-| Font tombol | `assets/fonts/MagicSound.ttf` (diatur di `scripts/main_menu.gd`). Ganti path `MENU_FONT_PATH` bila ingin font lain. |
-| Ukuran font | Konstanta `PLANK_FONT_SIZE` (12) di `scripts/main_menu.gd`, seragam untuk ketiga papan; 12 dipilih agar SETTING muat di badan papan dengan margin. |
+| Font tombol | Font judul dari theme (Hey Comic, lihat §9). Tidak ada path font di `scripts/main_menu.gd`. |
+| Ukuran font | Konstanta `PLANK_FONT_SIZE` (24) di `scripts/main_menu.gd`, seragam untuk ketiga papan; 24 dipilih agar SETTING muat di badan papan dengan margin. `CREDITS_FONT_SIZE` (24) untuk tombol KREDIT, `POPUP_TITLE_FONT_SIZE` (28) untuk judul popup. |
 | Warna teks | Konstanta `INK`, `INK_HOVER`, `INK_PRESSED`, `CREAM_OUTLINE`, `SHADOW` di `scripts/main_menu.gd`. |
 | Efek hover | `_on_plank_hover()` di `scripts/main_menu.gd`: tombol membesar (1.08x), menyala, dan bergoyang halus. Efek tekan ada di `_on_plank_down/up`. |
 | Kredit | Tombol kecil `KREDIT` di kiri bawah; isi popup ada di `_open_credits()`. |
@@ -50,7 +50,7 @@ di scene:
 Catatan:
 
 - Gambar latar sudah memuat judul **RIMBANA** dan papan kayu kosong, jadi teks
-  tombol ditulis langsung di atas papan memakai Magic Sound.
+  tombol ditulis langsung di atas papan memakai Hey Comic.
 - Jendela menu **1350 x 960** (area desain **640 x 455**). Saat masuk gameplay,
   jendela kembali ke **1440 x 810**.
 - **SETTING** membuka popup musik/efek suara. **EXIT** menutup game.
@@ -63,7 +63,7 @@ Catatan:
 | Yang ingin diubah | Caranya |
 | --- | --- |
 | Gambar latar peta | Pilih node **Map** → Inspector → **Background** → *Load* gambar, atau timpa `assets/placeholders/map_background.png`. |
-| Font UI peta | `assets/fonts/Kavoon-Regular.ttf`, diatur lewat `MAP_FONT_PATH` di `scripts/map.gd`. |
+| Font UI peta | Ikut theme global (§9). Nama zona dan "Terkunci" (`biome_zone.tscn`, node `Content/Title` dan `LockOverlay/VBox/LockLabel`) memakai variasi `TitleLabel`; status dan koin memakai font teks. |
 | Ikon koin | Timpa `assets/ui/icons/coin.png` (otomatis dipusatkan di kotak 20×20). |
 | Tombol Setting | Node `TopBar/SettingButton` (pojok kanan atas, ukuran sama dengan Shop 72×62). Geser di viewport. Membuka popup pengaturan bersama. |
 | Ikon Setting | Taruh `assets/ui/buttons/btn_setting.png`, otomatis dipakai (dipusatkan, rasio dijaga) tanpa ubah kode. Selama file belum ada, child `GearIcon` menggambar papan kayu + roda gigi. |
@@ -148,7 +148,7 @@ Catatan:
   (`scripts/confirm_popup.gd`, tombol Ya / Batal). Esc/P saat konfirmasi
   terbuka = Batal.
 - **HUD atas** (dibuat lewat kode di `_build_hud()`): kapsul koin di kiri atas (latar gelap
-  semi-transparan `HUD_CAPSULE_BG`, ikon `coin.png` + angka Kavoon seperti koin di peta), tombol
+  semi-transparan `HUD_CAPSULE_BG`, ikon `coin.png` + angka font teks ZT Nature), tombol
   Jeda di kanan atas, sejajar dan setinggi kapsul (`HUD_TOP`, `HUD_HEIGHT` = 32 px; kalau teks Jeda
   butuh lebih tinggi, kapsul ikut). Nama biome tampil sebagai banner papan kayu kecil di tengah atas
   saat masuk biome, lalu memudar (`NAME_BANNER_HOLD`, `NAME_BANNER_FADE`), dan menjadi judul menu
@@ -256,8 +256,8 @@ saat gagal. Koin dan status "saved" tetap hanya saat menang (`minigame_base._fin
 - `stars_1.png` saat ini **sementara**, dibuat dari stars_0 + stars_3 (tengah emas). Timpa dengan versi final.
 - Tata letak mengikuti desain `docs/mockups/kalo_menang.png` / `kalo_kalah.png`. Papan memakai
   proporsi asli `result_board.png` (tidak diregangkan); banner sedikit menimpa tepi atas papan.
-  Bintang menumpang di tepi atas kertas, label rata kiri dan angka rata kanan (keduanya cokelat
-  tua, Kavoon), tombol di bawah kertas di antara dua paku. Baris 3 tombol: rumah lebih besar dan
+  Bintang menumpang di tepi atas kertas, label rata kiri (Hey Comic, `TitleLabel`) dan angka rata
+  kanan (ZT Nature Black, `BoldLabel`), keduanya cokelat tua, tombol di bawah kertas di antara dua paku. Baris 3 tombol: rumah lebih besar dan
   sedikit lebih tinggi. Baris 2 tombol (kuis kalah): sama besar dan sejajar.
 - Pesan di bawah papan: maksimal 2 baris (11 px dan 10 px); baris 2 berwarna kuning.
 - Posisi di dalam papan diatur konstanta `*_PX` di atas `result_board.gd`, dalam **piksel gambar
@@ -286,23 +286,31 @@ pupuk**. Semua area memakai satu jenis bibit yang sama.
 
 ## 9. Font
 
-- **Menu utama** memakai `assets/fonts/MagicSound.ttf`. Ukuran 12 dipilih agar
-  teks SETTING muat di badan papan penunjuk arah.
-- **Peta** memakai `assets/fonts/Kavoon-Regular.ttf` lewat theme lokal di
-  `scripts/map.gd`, jadi scene lain tidak ikut berubah.
-- **UI lain** memakai theme global `assets/ui_theme.tres`.
+Semua font diatur di **satu tempat**: theme global `assets/ui_theme.tres`
+(dipasang lewat `project.godot` dan `GameState`). Script tidak menulis path font;
+pilih font lewat `theme_type_variation`, atau `UI.bold_font()` bila butuh objek
+Font langsung. Sumber dan lisensi: `assets/fonts/README.md`.
 
-Cara cepat mengganti font seluruh UI:
+| Peran | Font | Di theme | Dipakai untuk |
+| --- | --- | --- | --- |
+| Judul / label pendek | Hey Comic (`hey_comic.ttf`) lewat `assets/fonts/font_judul.tres` | `Button`, `TitleLabel` | judul layar, banner, nama biome, nama objek di gelembung, label tombol pendek (PLAY, Mulai, Lanjut, Beli, Pasang, Jeda, Kembali), label SKOR/TERBAIK/KOIN |
+| Teks | ZT Nature Medium (`zt_nature_medium.ttf`) | font default, `ButtonLong` | narasi intro, gelembung info, soal + pilihan + penjelasan kuis, Setting, deskripsi toko, petunjuk, toast, HUD |
+| Tebal | ZT Nature Black (`zt_nature_black.ttf`) | `BoldLabel` | angka papan hasil, jawaban benar di kuis |
 
-1. Taruh font `.ttf`/`.otf` di `assets/fonts/`.
-2. Beri nama `ui_font.ttf` atau `ui_font.otf`.
-3. Jalankan game; font otomatis dipakai di semua UI.
+- Hey Comic versi gratis **tidak punya** angka `0` dan ``: ; * < > [ ] \ ^ _ ` { | } ~``.
+  `font_judul.tres` = Hey Comic + cadangan ZT Nature Black, jadi karakter itu otomatis
+  diambil dari ZT Nature Black. Angka papan hasil seluruhnya ZT Nature Black supaya gayanya
+  tidak campur.
+- Hey Comic tampak lebih kecil dari font lama pada ukuran yang sama: papan menu
+  memakai 24 (dulu 12 dengan MagicSound).
+- Tanda ▶ di petunjuk gelembung digambar (`speech_bubble.gd`), bukan glyph font.
 
-Cara lewat theme:
+Mengganti font:
 
-1. Buka `assets/ui_theme.tres`.
-2. Isi **Default Font** di Inspector.
-3. Simpan.
+1. **Lewat theme:** buka `assets/ui_theme.tres` (atau `font_judul.tres` untuk font
+   judul), ganti font, simpan. Semua layar ikut.
+2. **Drop-in font teks:** taruh `ui_font.ttf`/`ui_font.otf` di `assets/fonts/`.
+   `GameState` memakainya sebagai font default dan `ButtonLong` (font judul tetap).
 
 ## 10. Resolusi & filter pixel
 
