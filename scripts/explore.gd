@@ -113,6 +113,7 @@ var _objects_inside: Array[int] = []
 var _gate_popup: Control
 var _briefing: Control
 var _slot_label: Label
+var _slot_card_art: TextureRect
 var _hint_label: Label
 var _coin_label: Label
 var _name_banner: PanelContainer
@@ -851,13 +852,24 @@ func _open_briefing() -> void:
 	_briefing = box
 	AudioManager.play_voice(StringName(biome_id + "_briefing"))
 
-	var v := UI.vbox(10)
+	var v := UI.vbox(8)
 	box.add_child(v)
 	v.add_child(UI.label("Briefing", 13, Color("bdf2a0"), HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(UI.label(String(data["briefing"]), 20, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 420))
+	v.add_child(UI.label(String(data["briefing"]), 18, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 420))
 
 	_slot_label = UI.label(_slot_text(), 14, Color("ffe9a8"), HORIZONTAL_ALIGNMENT_CENTER, 420)
 	v.add_child(_slot_label)
+
+	_slot_card_art = TextureRect.new()
+	_slot_card_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_slot_card_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_slot_card_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# Tinggi dibatasi supaya seluruh briefing muat di layar 640x360 tanpa
+	# terpotong (judul di atas dan tombol Kembali di bawah tetap terlihat).
+	_slot_card_art.custom_minimum_size = Vector2(80, 106)
+	_slot_card_art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(_slot_card_art)
+	_refresh_slot_card_art()
 
 	# Ketiga tombol briefing setara: font dan tinggi sama (BRIEFING_BUTTON_*),
 	# lebar mengisi panel; gaya papan kayu + Hey Comic + hover/tekan dari theme.
@@ -884,6 +896,15 @@ func _slot_text() -> String:
 func _refresh_slot() -> void:
 	if _slot_label != null and is_instance_valid(_slot_label):
 		_slot_label.text = _slot_text()
+	_refresh_slot_card_art()
+
+
+func _refresh_slot_card_art() -> void:
+	if _slot_card_art == null or not is_instance_valid(_slot_card_art):
+		return
+	var tex := _card_texture(GameState.equipped_card)
+	_slot_card_art.texture = tex
+	_slot_card_art.visible = tex != null
 
 
 func _start_minigame() -> void:
@@ -965,14 +986,33 @@ func _open_card_picker() -> void:
 	buttons.add_child(close)
 
 
+func _card_texture(card_id: String) -> Texture2D:
+	var card: Dictionary = GameState.CARDS.get(card_id, {})
+	var path := String(card.get("image", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+
 func _make_card_row(card_id: String, picker_dim: CanvasItem, picker_box: CanvasItem) -> Control:
 	var card: Dictionary = GameState.CARDS.get(card_id, {})
 	var row := UI.hbox(8)
 
-	var chip := ColorRect.new()
-	chip.color = card.get("color", Color.WHITE)
-	chip.custom_minimum_size = Vector2(18, 18)
-	row.add_child(chip)
+	var tex := _card_texture(card_id)
+	if tex != null:
+		var thumb := TextureRect.new()
+		thumb.texture = tex
+		thumb.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumb.custom_minimum_size = Vector2(36, 48)
+		thumb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(thumb)
+	else:
+		var chip := ColorRect.new()
+		chip.color = card.get("color", Color.WHITE)
+		chip.custom_minimum_size = Vector2(18, 18)
+		row.add_child(chip)
 
 	var name_l := UI.label(String(card.get("name", card_id)), 13)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL

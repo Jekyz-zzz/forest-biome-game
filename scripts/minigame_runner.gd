@@ -43,6 +43,8 @@ const GROUND_TILE_OFFSET_Y := -8.822
 @export var tiger_creep_base := 2.0
 @export var tiger_creep_bonus := 4.0
 @export var jump_velocity := RUNNER_JUMP_VELOCITY
+## Jumlah tabrakan maksimal sebelum kalah.
+@export var max_hits := 3
 ## Kecepatan gulir tiap lapisan Placeholders/Parallax, sebagai pecahan dari
 ## kecepatan lari (_speed). Belakang paling lambat, depan paling cepat.
 @export var parallax_factors := {
@@ -357,11 +359,19 @@ func _on_obstacle_hit(body: Node2D, ob: Node2D) -> void:
 	if _tiger != null:
 		_tiger.position.x = _tiger_x
 	_player.position.x -= 14.0
-	_show_floating_text("Tersandung! Harimau makin dekat!", Color("e8a9a9"))
+
 	var tw := create_tween()
 	tw.tween_property(_player, "modulate", Color(1.0, 0.5, 0.5), 0.1)
 	tw.tween_property(_player, "modulate", Color.WHITE, 0.25)
 	_remove_obstacle(ob)
+
+	if _hits >= max_hits:
+		_show_floating_text("Harimau menangkapmu!", Color("e8a9a9"))
+		_finish(false)
+		return
+
+	var sisa := max_hits - _hits
+	_show_floating_text("Tersandung! Sisa nyawa: %d" % sisa, Color("e8a9a9"))
 
 
 func _remove_obstacle(ob: Node2D) -> void:
@@ -371,8 +381,10 @@ func _remove_obstacle(ob: Node2D) -> void:
 
 func _time_up() -> void:
 	var stars := 1
-	if _hits == 0:
+	if _hits <= 0:
 		stars = 3
-	elif _hits <= 2:
+	elif _hits == 1:
 		stars = 2
+	elif _hits == 2:
+		stars = 1
 	_finish(true, stars, float(_passed))

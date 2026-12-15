@@ -28,8 +28,10 @@ const SFX_PLAYERS := 8
 
 ## Musik tiap scene (nama file scene tanpa .tscn): [ID musik, volume dB].
 ## "{biome}" diganti GameState.current_biome. Scene yang tidak tercantum
-## (menu utama, intro, peta, toko) tanpa musik.
+## (peta, toko) tanpa musik.
 const SCENE_MUSIC := {
+	"main_menu": ["bgm_menu", 0.0],
+	"intro": ["bgm_intro", -3.0],
 	"explore": ["bgm_{biome}", 0.0],
 	"minigame_fire": ["bgm_{biome}", 0.0],
 	"minigame_trash": ["bgm_{biome}", 0.0],
@@ -48,7 +50,10 @@ const MUSIC_LOOP_START := {
 }
 
 const BUTTON_SFX_META := &"sfx"
+const BUTTON_HOVER_SFX_META := &"hover_sfx"
 const DEFAULT_BUTTON_SFX := &"ui_click"
+## Kosong = tanpa suara hover. Isi mis. &"ui_hover" kalau mau aktif.
+const DEFAULT_BUTTON_HOVER_SFX := &""
 
 ## Cadangan SFX yang filenya belum ada: dipakai tanpa warning. Begitu file
 ## aslinya ditaruh di assets/audio/sfx/, file itu yang otomatis dipakai.
@@ -60,6 +65,10 @@ const SFX_FALLBACKS := {
 	"card_unequip": "swoosh",
 	"fire_loop": "",
 	"fire_extinguish": "",
+	# Belum ada file kicau burung; sementara pakai notification.wav.
+	"bird_chirp": "notification",
+	# Belum ada file hover khusus; sementara pakai ui_toggle.
+	"ui_hover": "ui_toggle",
 }
 
 const LOOP_FADE := 0.25
@@ -436,10 +445,19 @@ func _hook_button(button: BaseButton) -> void:
 		return
 	button.set_meta(&"_audio_hooked", true)
 	button.pressed.connect(_on_button_pressed.bind(button))
+	button.mouse_entered.connect(_on_button_hovered.bind(button))
 
 
 func _on_button_pressed(button: BaseButton) -> void:
 	var id := StringName(button.get_meta(BUTTON_SFX_META, DEFAULT_BUTTON_SFX))
+	if id != &"":
+		play_sfx(id)
+
+
+func _on_button_hovered(button: BaseButton) -> void:
+	if button.disabled:
+		return
+	var id := StringName(button.get_meta(BUTTON_HOVER_SFX_META, DEFAULT_BUTTON_HOVER_SFX))
 	if id != &"":
 		play_sfx(id)
 

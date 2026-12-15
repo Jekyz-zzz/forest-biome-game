@@ -23,6 +23,27 @@ const INK_PRESSED := Color("38200c")
 const CREAM_OUTLINE := Color("f5e6b8")
 const SHADOW := Color(0.15, 0.08, 0.02, 0.55)
 
+## Intro pembuka (hanya sekali saat game baru dibuka, lihat splash.gd):
+## dedaunan menutup layar lalu tersibak, logo RIMBANA membal, lalu logo
+## bergeser ke tempatnya dan tombol menu memudar masuk.
+const LEAF_TEXTURE := "res://assets/ui/screens/Foreground 1.png"
+const LOGO_TEXTURE := "res://assets/ui/logo_rimbana.png"
+const TITLE_FONT_PATH := "res://assets/fonts/font_judul.tres"
+const INTRO_DARK := Color("0b2015")
+const LOGO_GREEN := Color("3f8a1e")
+const LOGO_WHITE := Color("f7f7ef")
+## Peredupan latar selama logo RIMBANA tampil, supaya logo bawaan di
+## main_menu_bg.png tidak terlihat dobel di belakang logo intro.
+const INTRO_DIM_ALPHA := 0.72
+## Kotak logo RIMBANA di dalam main_menu_bg.png (piksel gambar 2880x2048).
+## Sama dengan "logo RIMBANA" di MENU_BG_PARTS, tools/screenshot_ui.gd
+## (Rect2(64, 103, 344, 108) pada gambar skala 640 x 4,5).
+const LOGO_TEX_RECT := Rect2(288.0, 463.5, 1548.0, 486.0)
+const LOGO_FONT_SIZE := 70
+const LOGO_OUTLINE_SIZE := 12
+const BIRD_SFX := &"bird_chirp"
+const INTRO_SFX := &"swoosh"
+
 ## Ukuran font teks papan, seragam untuk PLAY/SETTING/EXIT. Dipilih agar
 ## "SETTING" muat di badan papan (~120 px) dengan margin.
 const PLANK_FONT_SIZE := 24
@@ -36,6 +57,16 @@ const POPUP_TITLE_FONT_SIZE := 28
 @onready var _exit_button: Button = $Planks/ExitButton
 @onready var _credits_button: Button = $CreditsButton
 
+var _menu_buttons: Array[Button] = []
+var _intro_playing := false
+var _intro_dim: ColorRect
+var _curtain: Control
+var _curtain_left: Control
+var _curtain_right: Control
+var _intro_logo: Control
+var _logo_target := Rect2()
+var _intro_tweens: Array[Tween] = []
+
 
 func _ready() -> void:
 	GameState.apply_menu_window()
@@ -47,6 +78,14 @@ func _ready() -> void:
 	_style_plank(_setting_button, _open_settings)
 	_style_plank(_exit_button, _on_exit)
 	_style_credits(_credits_button)
+	_menu_buttons = [_play_button, _setting_button, _exit_button, _credits_button]
+
+	# Intro hanya diputar kalau splash baru saja membuka game. Kembali ke menu
+	# dari peta/mini-game tidak menyetel flag ini, jadi menu tampil langsung.
+	var show_intro := GameState.play_menu_intro
+	GameState.play_menu_intro = false
+	if show_intro:
+		_play_intro()
 
 
 # ------------------------------------------------------------------ gaya ----
@@ -109,9 +148,285 @@ func _style_credits(b: Button) -> void:
 	b.mouse_exited.connect(_on_credits_hover.bind(b, false))
 
 
+# ------------------------------------------------------------------ intro --
+
+func _play_intro() -> void:
+	_intro_playing = true
+	for b in _menu_buttons:
+		b.modulate.a = 0.0
+		b.disabled = true
+
+	_build_intro_dim()
+	_build_intro_logo()
+	_build_curtain()
+
+	# Latar diredupkan selama bagian logo (logo bawaan di gambar latar jadi
+	# tidak terlihat dobel). Dedaunan menutupinya, jadi tidak terlihat "turun".
+	var tw_dim := create_tween()
+	tw_dim.tween_property(_intro_dim, "color:a", INTRO_DIM_ALPHA, 0.5) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_intro_tweens.append(tw_dim)
+
+	# Tunggu satu frame supaya ukuran Background/root final, lalu letakkan
+	# logo di tengah layar. Target akhirnya mengikuti logo RIMBANA yang sudah
+	# tergambar di main_menu_bg.png (bukan posisi layar hardcode).
+	await get_tree().process_frame
+	if not _intro_playing:
+		return
+
+	_logo_target = _logo_target_rect()
+	_intro_logo.size = _logo_target.size
+	_intro_logo.pivot_offset = _logo_target.size * 0.5
+	_intro_logo.position = (size - _logo_target.size) * 0.5
+
+	# 0-1,5 dtk: dedaunan menutup layar tersibak ke kiri dan kanan.
+	await get_tree().create_timer(0.1).timeout
+	if not _intro_playing:
+		return
+	await _part_curtain()
+	if not _intro_playing:
+		return
+	await get_tree().create_timer(0.1).timeout
+	if not _intro_playing:
+		return
+
+	# 1,5-2,5 dtk: logo RIMBANA membal (TRANS_BACK) + kicau burung.
+	_bounce_logo()
+	await get_tree().create_timer(1.0).timeout
+	if not _intro_playing:
+		return
+
+	# 2,5-2,85 dtk: logo bergeser ke posisinya di menu utama.
+	await _slide_logo()
+	if not _intro_playing:
+		return
+
+	# 2,85-3,35 dtk: logo memudar ke logo bawaan latar, tombol fade in.
+	await _reveal_menu()
+	if not _intro_playing:
+		return
+
+	_finish_intro()
+
+
+func _build_intro_dim() -> void:
+	_intro_dim = ColorRect.new()
+	_intro_dim.color = Color(INTRO_DARK.r, INTRO_DARK.g, INTRO_DARK.b, 0.0)
+	_intro_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_intro_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_intro_dim)
+
+
+func _build_intro_logo() -> void:
+	# Logo RIMBANA diambil dari gambar latar menu itu sendiri (dipotong
+	# dengan latar transparan), jadi saat mendarat di posisinya bentuknya
+	# sama persis dengan logo bawaan dan bisa memudar tanpa terlihat beda.
+	if ResourceLoader.exists(LOGO_TEXTURE):
+		var tex := TextureRect.new()
+		tex.texture = load(LOGO_TEXTURE) as Texture2D
+		tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tex.scale = Vector2(0.3, 0.3)
+		tex.modulate.a = 0.0
+		_intro_logo = tex
+	else:
+		# Cadangan kalau gambar logo belum ada: teks font judul.
+		var label := Label.new()
+		label.text = "RIMBANA"
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if ResourceLoader.exists(TITLE_FONT_PATH):
+			label.add_theme_font_override("font", load(TITLE_FONT_PATH) as Font)
+		label.add_theme_font_size_override("font_size", LOGO_FONT_SIZE)
+		label.add_theme_color_override("font_color", LOGO_GREEN)
+		label.add_theme_color_override("font_outline_color", LOGO_WHITE)
+		label.add_theme_constant_override("outline_size", LOGO_OUTLINE_SIZE)
+		label.scale = Vector2(0.3, 0.3)
+		label.modulate.a = 0.0
+		_intro_logo = label
+	add_child(_intro_logo)
+
+
+## Kotak logo RIMBANA di layar, dihitung dari Background yang sedang tampil.
+func _logo_target_rect() -> Rect2:
+	var bg := _background.get_global_rect()
+	var tex := _background.texture
+	if tex == null or tex.get_width() <= 0:
+		return Rect2(bg.position, bg.size)
+	var s := bg.size.x / float(tex.get_width())
+	return Rect2(bg.position + LOGO_TEX_RECT.position * s, LOGO_TEX_RECT.size * s)
+
+
+func _build_curtain() -> void:
+	_curtain = Control.new()
+	_curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_curtain)
+
+	_curtain_left = _make_curtain_half(true)
+	_curtain_right = _make_curtain_half(false)
+	_curtain.add_child(_curtain_left)
+	_curtain.add_child(_curtain_right)
+
+
+## Setengah tirai daun. Sisi kiri memakai separuh kiri Foreground 1.png, sisi
+## kanan memakai separuh kanannya (dicerminkan). Latar hijau gelap di
+## belakangnya membuat layar tertutup penuh walau gambar daun transparan.
+func _make_curtain_half(left: bool) -> Control:
+	var half := Control.new()
+	half.anchor_left = 0.0 if left else 0.5
+	half.anchor_right = 0.5 if left else 1.0
+	half.anchor_top = 0.0
+	half.anchor_bottom = 1.0
+	half.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	half.clip_contents = true
+
+	var bg := ColorRect.new()
+	bg.color = INTRO_DARK
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	half.add_child(bg)
+
+	if ResourceLoader.exists(LEAF_TEXTURE):
+		var tex := load(LEAF_TEXTURE) as Texture2D
+		if tex != null:
+			var atlas := AtlasTexture.new()
+			atlas.atlas = tex
+			var w := float(tex.get_width())
+			atlas.region = Rect2(0.0 if left else w * 0.5, 0.0, w * 0.5, float(tex.get_height()))
+
+			var art := TextureRect.new()
+			art.texture = atlas
+			art.flip_h = not left
+			art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			half.add_child(art)
+
+	return half
+
+
+func _part_curtain() -> void:
+	if not is_instance_valid(_curtain_left) or not is_instance_valid(_curtain_right):
+		return
+	var shift := size.x * 0.55 + 32.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_curtain_left, "position:x", _curtain_left.position.x - shift, 1.3)
+	tw.tween_property(_curtain_right, "position:x", _curtain_right.position.x + shift, 1.3)
+	_intro_tweens.append(tw)
+	AudioManager.play_sfx(INTRO_SFX)
+	await tw.finished
+
+
+func _bounce_logo() -> void:
+	if not is_instance_valid(_intro_logo):
+		return
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_intro_logo, "scale", Vector2.ONE, 0.6)
+	tw.tween_property(_intro_logo, "modulate:a", 1.0, 0.2)
+	_intro_tweens.append(tw)
+	AudioManager.play_sfx(BIRD_SFX)
+
+
+func _slide_logo() -> void:
+	if not is_instance_valid(_intro_logo):
+		return
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_intro_logo, "position", _logo_target.position, 0.35)
+	_intro_tweens.append(tw)
+	await tw.finished
+
+
+func _reveal_menu() -> void:
+	if is_instance_valid(_intro_dim):
+		var tw_dim := create_tween()
+		tw_dim.tween_property(_intro_dim, "color:a", 0.0, 0.45) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_intro_tweens.append(tw_dim)
+
+	if is_instance_valid(_intro_logo):
+		var tw_logo := create_tween()
+		tw_logo.tween_property(_intro_logo, "modulate:a", 0.0, 0.3) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_intro_tweens.append(tw_logo)
+
+	var i := 0
+	for b in _menu_buttons:
+		var tw := create_tween()
+		tw.tween_interval(i * 0.07)
+		tw.tween_property(b, "modulate:a", 1.0, 0.35)
+		_intro_tweens.append(tw)
+		i += 1
+
+	await get_tree().create_timer(0.35 + 0.07 * maxi(_menu_buttons.size() - 1, 0)).timeout
+
+
+func _skip_intro() -> void:
+	if not _intro_playing:
+		return
+	for tw in _intro_tweens:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_intro_tweens.clear()
+	_finish_intro()
+
+
+func _finish_intro() -> void:
+	if not _intro_playing:
+		return
+	_intro_playing = false
+	if is_instance_valid(_intro_dim):
+		_intro_dim.queue_free()
+	_intro_dim = null
+	if is_instance_valid(_curtain):
+		_curtain.queue_free()
+	_curtain = null
+	_curtain_left = null
+	_curtain_right = null
+	if is_instance_valid(_intro_logo):
+		_intro_logo.queue_free()
+	_intro_logo = null
+	for b in _menu_buttons:
+		b.modulate.a = 1.0
+		b.disabled = false
+
+
+func _input(event: InputEvent) -> void:
+	if not _intro_playing:
+		return
+	var pressed := false
+	if event is InputEventKey:
+		pressed = event.pressed and not event.echo
+	elif event is InputEventMouseButton:
+		pressed = event.pressed
+	elif event is InputEventScreenTouch:
+		pressed = event.pressed
+	elif event is InputEventJoypadButton:
+		pressed = event.pressed
+	if pressed:
+		# Langsung ke keadaan akhir menu; event ini "ditelan" supaya tidak
+		# ikut menekan tombol menu di bawahnya.
+		_skip_intro()
+		get_viewport().set_input_as_handled()
+
+
 # ----------------------------------------------------------------- hover ----
 
 func _on_plank_hover(b: Button, on: bool) -> void:
+	# Jangan sentuh modulate/scale selama intro: tombol masih transparan dan
+	# hover tidak boleh memunculkannya lebih awal.
+	if _intro_playing:
+		return
 	_stop_pulse(b)
 
 	if on:
@@ -161,6 +476,8 @@ func _stop_pulse(b: Button) -> void:
 
 
 func _on_credits_hover(b: Button, on: bool) -> void:
+	if _intro_playing:
+		return
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.set_trans(Tween.TRANS_SINE)
