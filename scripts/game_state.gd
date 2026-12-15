@@ -149,6 +149,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Layar penuh nyala/mati (F11, dan papan ketiga menu utama di versi web).
+func toggle_fullscreen() -> void:
+	_toggle_fullscreen()
+
+
+## True saat berjalan di browser (export Web / itch.io).
+func is_web() -> bool:
+	return OS.has_feature("web")
+
+
 func _toggle_fullscreen() -> void:
 	var fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	if fullscreen:
@@ -159,6 +169,10 @@ func _toggle_fullscreen() -> void:
 
 
 func _apply_window_size(target: Vector2i) -> void:
+	# Di browser ukuran canvas diatur halaman (canvas resize policy adaptive),
+	# jadi jendela tidak diubah ukurannya.
+	if is_web():
+		return
 	var screen := DisplayServer.window_get_current_screen()
 	var usable := DisplayServer.screen_get_usable_rect(screen)
 	var size := target
@@ -193,6 +207,8 @@ func apply_game_window() -> void:
 
 
 func _center_window() -> void:
+	if is_web():
+		return
 	var screen := DisplayServer.window_get_current_screen()
 	var usable := DisplayServer.screen_get_usable_rect(screen)
 	var size := DisplayServer.window_get_size()
@@ -251,8 +267,13 @@ func _build_fade_layer() -> void:
 	_tip_label.text = ""
 	_tip_label.add_theme_font_size_override("font_size", 14)
 	_tip_label.add_theme_color_override("font_color", Color("cfe3ba"))
-	_tip_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_tip_label.position.y -= 40.0
+	# Label menutup seluruh layar dan teksnya rata tengah dua arah, jadi
+	# tulisan selalu tepat di tengah area 640x360 apa pun panjangnya. (Dulu
+	# PRESET_CENTER_BOTTOM dipasang saat teks masih kosong: tepi KIRI label
+	# jatuh di tengah layar, tulisan melebar ke kanan dan jatuh 130 px di bawah.)
+	_tip_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_tip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip_label.modulate.a = 0.0
 	_fade_layer.add_child(_tip_label)

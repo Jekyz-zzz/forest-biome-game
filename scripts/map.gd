@@ -334,8 +334,11 @@ func _check_notifications() -> void:
 func _show_toast(msg: String) -> void:
 	var toast := UI.panel_box()
 	toast.add_child(UI.label(msg, 14, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 400))
-	toast.position = Vector2(120, -50)
 	add_child(toast)
+	# Tengah horizontal dihitung dari lebar kotak (label 400 + padding panel);
+	# dulu x tetap 120 sehingga toast 12 px ke kanan.
+	toast.reset_size()
+	toast.position = Vector2(roundf((640.0 - toast.size.x) / 2.0), -50)
 	var tw := create_tween()
 	tw.set_trans(Tween.TRANS_BACK)
 	tw.tween_property(toast, "position:y", 70.0, 0.5)

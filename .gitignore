@@ -4,3 +4,6 @@
 
 # Screenshot debug (tools/screenshot_map.gd)
 screenshots/debug/
+
+# Hasil export (Web/itch.io), dibuat ulang lewat tools/export_web.ps1
+build/

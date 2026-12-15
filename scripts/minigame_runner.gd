@@ -30,6 +30,14 @@ const GROUND_TILE_PATH := "res://assets/sprites/tiles/ground_hujan_mid.png"
 const GROUND_TILE_SCALE := 0.110279
 ## Posisi y node tanah relatif ke ground_top (315.178 - 324).
 const GROUND_TILE_OFFSET_Y := -8.822
+## Geser GAMBAR rintangan ke bawah (px) supaya dasarnya sejajar kaki Binar
+## (gambar kaki berakhir di y 324,89 = ground_top + 0,89). Tanpa geseran,
+## dasar gambar batu di y 321,78 (gambar 64x56 punya 2 px transparan di bawah)
+## dan kayu di y 323,56 -> tampak melayang di atas rumput ground_hujan_mid.png.
+## HANYA gambar yang digeser: hitbox (CollisionShape2D, node terpisah di Area2D
+## yang sama) tetap obstacle_collision_size dengan dasar di ground_top.
+## Ganti gambar rintangan -> ukur ulang: tools/screenshot_binar.tscn -- --only=rintangan
+const OBSTACLE_ART_SINK := {"rock": 3.11, "log": 1.33}
 
 @export_group("Aset")
 @export var player_scene: PackedScene
@@ -319,10 +327,11 @@ func _spawn_obstacle() -> void:
 	cs.position = Vector2(0, -obstacle_collision_size.y / 2.0)
 	ob.add_child(cs)
 
-	var proto := _rock_proto if randi() % 2 == 0 else _log_proto
+	var is_rock := randi() % 2 == 0
+	var proto := _rock_proto if is_rock else _log_proto
 	if proto != null:
 		var visual := proto.duplicate() as Node2D
-		visual.position = Vector2.ZERO
+		visual.position = Vector2(0.0, OBSTACLE_ART_SINK["rock" if is_rock else "log"])
 		visual.visible = true
 		ob.add_child(visual)
 	else:
