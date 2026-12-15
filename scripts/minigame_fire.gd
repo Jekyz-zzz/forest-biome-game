@@ -116,7 +116,13 @@ func _spawn_fire(x: float) -> void:
 	_fires.append(fire)
 	_update_fire_sound()
 
-	var tw := create_tween().set_loops()
+	# Tween goyang api WAJIB milik `flame` sendiri (bukan create_tween() milik
+	# mini-game): api dihapus saat dipadamkan atau menyebar, dan tween berulang
+	# tanpa batas yang targetnya sudah hilang berputar terus dalam satu frame.
+	# Di build debug Godot menghentikannya ("Infinite loop detected"), tapi di
+	# build release (export web / itch.io) game freeze total. Tween milik node
+	# ikut mati saat node-nya dihapus.
+	var tw := flame.create_tween().set_loops()
 	tw.set_trans(Tween.TRANS_SINE)
 	tw.tween_property(flame, "position:y", flame.position.y - 4.0, 0.25)
 	tw.tween_property(flame, "position:y", flame.position.y, 0.25)

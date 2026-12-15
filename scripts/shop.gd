@@ -814,15 +814,19 @@ func _show_reveal(card_id: String) -> void:
 	v.add_child(UI.label("Kamu mendapat kartu!", 15, Color("bdf2a0"), HORIZONTAL_ALIGNMENT_CENTER))
 
 	var tex := _card_texture(card_id)
+	var reveal_art: TextureRect = null
 	if tex != null:
 		var art := TextureRect.new()
 		art.texture = tex
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.custom_minimum_size = Vector2(180, 240)
+		# Kartu 3:4. Ukuran kecil supaya popup + tombol Simpan muat di layar
+		# 360 px; _fit_reveal() mengecilkan lagi bila masih kelebihan.
+		art.custom_minimum_size = REVEAL_ART_SIZE
 		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(art)
+		reveal_art = art
 	else:
 		var chip_holder := Control.new()
 		chip_holder.custom_minimum_size = Vector2(0, 46)
@@ -850,6 +854,29 @@ func _show_reveal(card_id: String) -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close.pressed.connect(_close_reveal.bind(dim, box))
 	v.add_child(close)
+	if reveal_art != null:
+		_fit_reveal.call_deferred(box, reveal_art)
+
+
+## Ukuran gambar kartu di popup hadiah (rasio 3:4 sama dengan gambar kartu).
+const REVEAL_ART_SIZE := Vector2(96, 128)
+## Sisa jarak minimum popup hadiah ke tepi atas/bawah layar.
+const REVEAL_SCREEN_MARGIN := 16.0
+
+## Pengaman: bila popup hadiah lebih tinggi dari layar, gambar kartu
+## dikecilkan (tetap 3:4) sebesar kelebihannya, supaya tombol Simpan selalu
+## terlihat.
+func _fit_reveal(box: Control, art: TextureRect) -> void:
+	if not is_instance_valid(box) or not is_instance_valid(art):
+		return
+	var limit := get_viewport_rect().size.y - REVEAL_SCREEN_MARGIN * 2.0
+	var over := box.get_combined_minimum_size().y - limit
+	if over <= 0.0:
+		return
+	var h := maxf(art.custom_minimum_size.y - over, 48.0)
+	art.custom_minimum_size = Vector2(h * 0.75, h)
+	box.reset_size()
+	UI.center_control(box)
 
 
 func _close_reveal(a: CanvasItem, b: CanvasItem) -> void:

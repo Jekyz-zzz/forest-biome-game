@@ -705,3 +705,43 @@ pendek `.wav`. Nama file huruf kecil + garis bawah.
 - Bunyi klik tombol tertentu: `tombol.set_meta(&"sfx", &"pickup")`; `&""` = tanpa bunyi.
 - File yang tidak ditemukan muncul sebagai warning `[AudioManager] file audio tidak ditemukan`.
 - File mentah dari tim ada di `_audio_import/` (tidak di-commit, diabaikan Godot).
+
+## 12. Export Web / itch.io
+
+Satu perintah (dari folder proyek; tutup Godot editor dulu):
+
+    powershell -ExecutionPolicy Bypass -File tools/export_web.ps1
+
+Skrip ini meng-import ulang, mengekspor preset **"Web"** (`export_presets.cfg`) ke
+`build/web/index.html`, lalu membuat `build/rimbana_web.zip` dengan semua file di **akar zip**
+(syarat itch.io). Godot di lokasi lain: tambahkan `-Godot "<path ke ..._console.exe>"`.
+Folder `build/` di-gitignore.
+
+Manual (sama saja):
+
+    <godot> --headless --path . --export-release "Web" build/web/index.html
+    Compress-Archive -Path build/web/* -DestinationPath build/rimbana_web.zip -Force
+
+Uji lokal: `cd build/web` lalu `python -m http.server 8765`, buka `http://127.0.0.1:8765`.
+Membuka `index.html` langsung dari disk (file://) tidak jalan.
+
+Preset "Web" (jangan diubah tanpa alasan):
+- Thread **mati** (itch.io tanpa SharedArrayBuffer; lebih aman di HP). VRAM desktop + mobile nyala,
+  `import_etc2_astc=true` di `project.godot` (saat ini tidak ada tekstur VRAM, jadi tanpa efek).
+- Canvas resize **adaptive**, fokus canvas saat mulai. `head_include`: meta viewport
+  `user-scalable=no` + CSS `touch-action: none` di html/body/#canvas (tanpa zoom ketuk dua kali).
+- Exclude: `tools/* screenshots/* docs/* _audio_import/* build/* *.md`. Aset yang dimuat lewat
+  `load("res://...")` dari string tetap ikut (mode "semua resource"). **Aset baru di luar
+  `assets/` atau `scenes/` cek dulu tidak masuk filter exclude.**
+
+Perilaku khusus web (`GameState.is_web()`):
+- Papan ketiga menu utama = **FULLSCREEN** (font 22; "LAYAR PENUH" tidak muat), nyala/mati
+  bergantian. Desktop tetap EXIT. Bila halaman induk melarang layar penuh, tombol diam.
+- Ukuran/posisi jendela tidak diatur (`_apply_window_size`, `_center_window` dilewati).
+- Save di IndexedDB browser (`/userfs/godot/app_userdata/Rimbana/kebangkitan_save.json`); hilang bila
+  pemain menghapus data situs. Bila IndexedDB diblokir, game tetap jalan tanpa simpan permanen.
+- Audio baru berbunyi setelah klik/ketukan pertama (aturan browser, ditangani Godot).
+
+Pengaturan halaman itch.io: jenis proyek HTML, unggah `rimbana_web.zip`, centang "This file will be
+played in the browser". Embed: ukuran 16:9 (mis. 1280x720 atau 960x540), nyalakan **Mobile friendly**
+(orientasi Landscape) dan **Fullscreen button**.
