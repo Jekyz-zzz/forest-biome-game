@@ -731,6 +731,11 @@ func _check_audit() -> void:
 	await _audit(ex._briefing, "briefing")
 	ex._open_card_picker()
 	await _wait(0.3)
+	# Panel briefing tertutup peredupan popup kartu (tidak bisa ditekan), dan
+	# sejak kartu bergambar tombolnya jatuh tepat di bawah "Tutup". Nilai hanya
+	# tombol popup yang sedang di atas.
+	if ex._briefing != null:
+		ex._briefing.hide()
 	await _audit(ex._hud, "kartu")
 	AudioManager.stop_voice()
 	ex.queue_free()

@@ -33,7 +33,7 @@ const SHOT_RIGHT := ["hujan", 4]
 const SHOT_WRONG := ["sabana", 1]
 const SHOT_SKIP := ["sabana", 6]
 ## Soal baru (nomor 6-10) yang difoto: layar soal + kartu "benar"/"salah".
-const SHOT_NEW := [["hujan", 7, "salah"], ["sabana", 10, "benar"]]
+const SHOT_NEW := [["hujan", 7, "salah"], ["sabana", 10, "benar"], ["sabana", 6, "benar"]]
 ## Seed acak pilihan untuk foto soal baru (hasil sama setiap dijalankan).
 const SHOT_SEED := 2026
 ## Tunggu pudar masuk layar (0,15 dtk) selesai sebelum memotret.

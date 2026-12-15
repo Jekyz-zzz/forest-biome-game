@@ -34,31 +34,37 @@ const CARDS := {
 		"name": "Kartu Freeze 5 Detik",
 		"desc": "Waktu berhenti 5 detik di awal permainan.",
 		"color": Color("4fc3f7"),
+		"image": "res://assets/ui/cards/freeze5.png",
 	},
 	"freeze10": {
 		"name": "Kartu Freeze 7 Detik",
 		"desc": "Waktu berhenti 7 detik di awal permainan.",
 		"color": Color("0277bd"),
+		"image": "res://assets/ui/cards/freeze10.png",
 	},
 	"protect1": {
 		"name": "Kartu Perlindungan 1x Hit",
 		"desc": "Menahan satu serangan.",
 		"color": Color("ffb74d"),
+		"image": "res://assets/ui/cards/protect1.png",
 	},
 	"invincible": {
 		"name": "Kartu Tameng 2x",
 		"desc": "Menahan dua serangan pertama.",
 		"color": Color("f06292"),
+		"image": "res://assets/ui/cards/invincible.png",
 	},
 	"coin2x": {
 		"name": "Kartu Double Koin",
 		"desc": "Koin yang didapat berlipat dua.",
 		"color": Color("ffd54f"),
+		"image": "res://assets/ui/cards/coin2x.png",
 	},
 	"coin15": {
 		"name": "Kartu Koin 1,5x",
 		"desc": "Koin yang didapat naik 1,5 kali.",
 		"color": Color("ffca28"),
+		"image": "res://assets/ui/cards/coin15.png",
 	},
 }
 
@@ -112,6 +118,10 @@ const PURCHASE_EFFECTS := {
 
 ## Notifikasi kecil yang ditampilkan peta saat kembali dari bioma.
 var pending_map_toast := ""
+## Diset splash sebelum pindah ke menu utama, lalu dikosongkan menu utama
+## setelah memutar intro pembuka. Tidak disimpan: kembali ke menu dari
+## mini-game/peta tidak memutar ulang intro.
+var play_menu_intro := false
 ## Agar popup "semua bioma selesai" tidak muncul berulang-ulang tiap frame.
 var ending_shown := false
 ## Kemajuan peta yang sudah "diumumkan" dengan suara (lihat take_map_news).
