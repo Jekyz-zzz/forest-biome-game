@@ -148,6 +148,20 @@ func _ready() -> void:
 	_build_gate()
 	_build_hud()
 	AudioManager.play_voice(&"petunjuk_awal")
+	_show_howto_once()
+
+
+## Pertama kali masuk explore setelah New Game: popup Cara Main, game jeda
+## sampai ditutup (sebelum tutorial gelembung, yang baru muncul di objek).
+func _show_howto_once() -> void:
+	if GameState.howto_seen:
+		return
+	GameState.mark_howto_seen()
+	_hold_game(true)
+	var popup := SettingsPopup.open_howto(_hud)
+	popup.closed.connect(func() -> void:
+		if not _leaving and is_inside_tree():
+			_hold_game(false))
 
 
 func _process(_delta: float) -> void:

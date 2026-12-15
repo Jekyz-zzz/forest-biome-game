@@ -556,12 +556,19 @@ func _open_credits() -> void:
 func _open_howto() -> void:
 	if info_open():
 		return
-	_info = InfoPopup.create(self, "CARA MAIN", HOWTO_WIDTH)
-	_info.name = "HowToPopup"
-	_fill_howto(_info)
+	_info = open_howto(self)
 
 
-func _fill_howto(popup: InfoPopup) -> void:
+## Popup Cara Main bersama: dipakai tombol Cara Main di sini dan tutorial
+## pertama kali masuk explore setelah New Game.
+static func open_howto(parent: Node) -> InfoPopup:
+	var popup := InfoPopup.create(parent, "CARA MAIN", HOWTO_WIDTH)
+	popup.name = "HowToPopup"
+	_fill_howto(popup)
+	return popup
+
+
+static func _fill_howto(popup: InfoPopup) -> void:
 	popup.clear_body()
 	var grid := GridContainer.new()
 	grid.name = "Rows"
