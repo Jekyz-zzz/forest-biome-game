@@ -6,6 +6,14 @@ const GROUND_TILE_PATH := "res://assets/sprites/tiles/ground_hujan_mid.png"
 const GROUND_TILE_SCALE := 0.110279
 ## Posisi y node tanah relatif ke ground_top (315.178 - 324).
 const GROUND_TILE_OFFSET_Y := -8.822
+## Geser GAMBAR rintangan ke bawah (px) supaya dasarnya sejajar kaki Binar
+## (gambar kaki berakhir di y 324,89 = ground_top + 0,89). Tanpa geseran,
+## dasar gambar batu di y 321,78 (gambar 64x56 punya 2 px transparan di bawah)
+## dan kayu di y 323,56 -> tampak melayang di atas rumput ground_hujan_mid.png.
+## HANYA gambar yang digeser: hitbox (CollisionShape2D, node terpisah di Area2D
+## yang sama) tetap obstacle_collision_size dengan dasar di ground_top.
+## Ganti gambar rintangan -> ukur ulang: tools/screenshot_binar.tscn -- --only=rintangan
+const OBSTACLE_ART_SINK := {"rock": 3.11, "log": 1.33}
 
 @export_group("Aset")
 @export var player_scene: PackedScene
@@ -31,6 +39,10 @@ const GROUND_TILE_OFFSET_Y := -8.822
 
 ## Tinggi badan harimau yang terlihat di game (px). Naikkan kalau mau lebih besar.
 const TIGER_HEIGHT := 110.0
+## Pengali ukuran TAMPILAN harimau (gambar saja; hitbox, aturan tangkap,
+## kecepatan, dan lompat tidak terpengaruh). Moncong tetap di titik yang sama,
+## badan memanjang ke kiri; kaki tetap di tanah (offset per frame ikut skala).
+const TIGER_VISUAL_SCALE := 1.5
 ## Posisi moncong harimau saat game mulai (px dari kiri layar).
 const TIGER_NOSE_START_X := 90.0
 
@@ -304,10 +316,11 @@ func _spawn_obstacle() -> void:
 	cs.position = Vector2(0, -obstacle_collision_size.y / 2.0)
 	ob.add_child(cs)
 
-	var proto := _rock_proto if randi() % 2 == 0 else _log_proto
+	var is_rock := randi() % 2 == 0
+	var proto := _rock_proto if is_rock else _log_proto
 	if proto != null:
 		var visual := proto.duplicate() as Node2D
-		visual.position = Vector2.ZERO
+		visual.position = Vector2(0.0, OBSTACLE_ART_SINK["rock" if is_rock else "log"])
 		visual.visible = true
 		ob.add_child(visual)
 	else:
@@ -392,11 +405,15 @@ func _setup_tiger_anim(tiger: Node2D) -> void:
 	# Ukur area gambar yang tidak transparan di semua frame, supaya ruang
 	# kosong di frame tidak membuat harimau melayang.
 	var used := Rect2i()
+	# Titik terbawah isi gambar tiap frame: frame galop yang melayang (kaki
+	# terangkat) tetap diturunkan supaya kakinya menapak tanah.
+	var frame_bottoms: Array[float] = []
 	for i in anim.sprite_frames.get_frame_count(anim_name):
 		var img := anim.sprite_frames.get_frame_texture(anim_name, i).get_image()
 		if img.is_compressed():
 			img.decompress()
 		var r := img.get_used_rect()
+		frame_bottoms.append(_solid_bottom(img, r))
 		if r.has_area():
 			used = r if not used.has_area() else used.merge(r)
 	if not used.has_area():
@@ -404,11 +421,37 @@ func _setup_tiger_anim(tiger: Node2D) -> void:
 
 	# Titik origin node = kaki paling bawah dan ujung moncong.
 	anim.centered = false
-	anim.scale = Vector2.ONE * (TIGER_HEIGHT / used.size.y)
+	anim.scale = Vector2.ONE * (TIGER_HEIGHT * TIGER_VISUAL_SCALE / used.size.y)
 	anim.offset = Vector2(-used.end.x, -used.end.y)
 	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	anim.visible = true
 	anim.play(anim_name)
+	# Kaki tiap frame selalu di tanah (bukan hanya frame terendah).
+	var foot_x := -float(used.end.x)
+	var pin_feet := func() -> void:
+		if anim.animation == anim_name and anim.frame < frame_bottoms.size():
+			anim.offset = Vector2(foot_x, -frame_bottoms[anim.frame])
+	anim.frame_changed.connect(pin_feet)
+	pin_feet.call()
+
+
+## Titik terbawah kaki di satu frame: baris terendah dengan >= 3 piksel padat
+## (alpha > 0,5). get_used_rect() tidak dipakai karena piksel liar hampir
+## transparan di dasar sel gambar membuat "tanah" harimau terlalu rendah, jadi
+## kakinya tampak melayang.
+func _solid_bottom(img: Image, used: Rect2i) -> float:
+	if not used.has_area():
+		return 0.0
+	var y := used.end.y - 1
+	while y >= used.position.y:
+		var solid := 0
+		for x in range(used.position.x, used.end.x, 3):
+			if img.get_pixel(x, y).a > 0.5:
+				solid += 1
+				if solid >= 3:
+					return float(y + 1)
+		y -= 1
+	return float(used.end.y)
 
 
 ## Gambar harimau mengikuti _tiger_x: mulai terlihat di TIGER_NOSE_START_X dan
