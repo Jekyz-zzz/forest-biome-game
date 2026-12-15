@@ -401,11 +401,15 @@ func _setup_tiger_anim(tiger: Node2D) -> void:
 	# Ukur area gambar yang tidak transparan di semua frame, supaya ruang
 	# kosong di frame tidak membuat harimau melayang.
 	var used := Rect2i()
+	# Titik terbawah isi gambar tiap frame: frame galop yang melayang (kaki
+	# terangkat) tetap diturunkan supaya kakinya menapak tanah.
+	var frame_bottoms: Array[float] = []
 	for i in anim.sprite_frames.get_frame_count(anim_name):
 		var img := anim.sprite_frames.get_frame_texture(anim_name, i).get_image()
 		if img.is_compressed():
 			img.decompress()
 		var r := img.get_used_rect()
+		frame_bottoms.append(_solid_bottom(img, r))
 		if r.has_area():
 			used = r if not used.has_area() else used.merge(r)
 	if not used.has_area():
@@ -418,6 +422,32 @@ func _setup_tiger_anim(tiger: Node2D) -> void:
 	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	anim.visible = true
 	anim.play(anim_name)
+	# Kaki tiap frame selalu di tanah (bukan hanya frame terendah).
+	var foot_x := -float(used.end.x)
+	var pin_feet := func() -> void:
+		if anim.animation == anim_name and anim.frame < frame_bottoms.size():
+			anim.offset = Vector2(foot_x, -frame_bottoms[anim.frame])
+	anim.frame_changed.connect(pin_feet)
+	pin_feet.call()
+
+
+## Titik terbawah kaki di satu frame: baris terendah dengan >= 3 piksel padat
+## (alpha > 0,5). get_used_rect() tidak dipakai karena piksel liar hampir
+## transparan di dasar sel gambar membuat "tanah" harimau terlalu rendah, jadi
+## kakinya tampak melayang.
+func _solid_bottom(img: Image, used: Rect2i) -> float:
+	if not used.has_area():
+		return 0.0
+	var y := used.end.y - 1
+	while y >= used.position.y:
+		var solid := 0
+		for x in range(used.position.x, used.end.x, 3):
+			if img.get_pixel(x, y).a > 0.5:
+				solid += 1
+				if solid >= 3:
+					return float(y + 1)
+		y -= 1
+	return float(used.end.y)
 
 
 ## Gambar harimau mengikuti _tiger_x: mulai terlihat di TIGER_NOSE_START_X dan
