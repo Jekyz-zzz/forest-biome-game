@@ -35,6 +35,53 @@ di scene:
   berubah.
 - Posisi kemunculan diatur lewat node **Marker2D** atau node **Spots**.
 
+### Splash awal (`scenes/splash.tscn`)
+
+Tampil sebelum menu utama: latar hijau gelap dengan teks "Kebangkitan MV3" yang
+fade in, lalu "mempersembahkan" muncul di bawahnya, lalu keduanya fade out dan
+pindah ke `main_menu.tscn`. Scene ini didaftarkan sebagai `run/main_scene` di
+`project.godot`. Klik/tombol apa pun melewati splash dan langsung ke menu.
+
+| Yang ingin diubah | Caranya |
+| --- | --- |
+| Teks atas | Buka `scenes/splash.tscn` → node `Center/VBox/TitleLabel` → ubah `Text`. |
+| Teks bawah | Node `Center/VBox/PresentLabel` → ubah `Text`. |
+| Font / ukuran / warna teks | Pilih label di Inspector (`Theme Overrides`). |
+| Warna latar | Node `Background` (ColorRect) → `Color`. |
+| Durasi | Pilih node root `Splash` → Inspector (`Fade In`, `Delay Before Present`, `Present Fade In`, `Hold`, `Fade Out`). |
+
+### Intro pembuka menu utama (`scripts/main_menu.gd`)
+
+Hanya diputar sekali saat game baru dibuka: splash menyetel
+`GameState.play_menu_intro = true`, menu utama memakainya lalu mengosongkannya.
+Kembali ke menu dari peta/mini-game tidak memutar intro lagi.
+
+Urutan (relatif setelah splash):
+
+1. 0-1,5 dtk: dedaunan menutup layar tersibak ke kiri dan kanan.
+2. 1,5-2,5 dtk: logo **RIMBANA** membal masuk (`TRANS_BACK`, `EASE_OUT`) +
+   suara kicau burung.
+3. 2,5-2,85 dtk: logo bergeser ke posisi logo di `main_menu_bg.png`.
+4. 2,85-3,4 dtk: logo intro memudar (menyatu dengan logo bawaan latar) dan
+   tombol PLAY/SETTING/EXIT/KREDIT fade in.
+
+Selama intro, tombol tidak bisa ditekan. Tap/klik/tombol apa pun melompat ke
+keadaan akhir menu, dan input itu ditelan supaya tidak menekan tombol menu.
+
+| Yang ingin diubah | Caranya |
+| --- | --- |
+| Gambar dedaunan | `LEAF_TEXTURE` (sekarang `assets/ui/screens/Foreground 1.png`, dipotong dua dan dicerminkan). |
+| Logo intro | `assets/ui/logo_rimbana.png` (dipotong dari `main_menu_bg.png`, latar transparan). Kalau gambar latar diganti, potong ulang logo ini. Tanpa file ini, intro memakai teks `RIMBANA` dengan font judul. |
+| Peredupan latar | `INTRO_DIM_ALPHA` (0,72) supaya logo bawaan di gambar latar tidak terlihat dobel saat logo intro tampil. |
+| Suara kicau | ID `bird_chirp` (lihat `AudioManager.SFX_FALLBACKS`, sementara memakai `notification.wav`). |
+| Posisi akhir logo | `LOGO_TEX_RECT` (kotak logo dalam piksel `main_menu_bg.png`, 2880x2048) dihitung otomatis mengikuti node `Background`. |
+| Jeda tiap bagian | Angka di `_play_intro()` (`create_timer`, durasi tween). |
+
+**Aset yang perlu dibuat:** suara kicau burung asli
+(`assets/audio/sfx/bird_chirp.ogg` atau `.wav`); sekarang memakai
+`notification.wav` sebagai placeholder. Opsional: gambar tirai daun khusus
+(dua gambar setengah layar) kalau ingin daunnya lebih rapat dari `Foreground 1.png`.
+
 ## 2. Menu Utama (`scenes/main_menu.tscn`)
 
 | Yang ingin diubah | Caranya |
