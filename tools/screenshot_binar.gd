@@ -2,7 +2,7 @@ extends Node
 ## Tes ukuran Binar (BinarPlayer.VISUAL_SCALE).
 ##
 ## Jalankan dari folder proyek (JANGAN pakai --headless, butuh render):
-##   <godot.exe> --path . res://tools/screenshot_binar.tscn -- --tag=binar [--only=filter,explore,runner,gapura,tepi]
+##   <godot.exe> --path . res://tools/screenshot_binar.tscn -- --tag=binar [--only=filter,explore,runner,gapura,rintangan,tepi]
 ##
 ## Bagian:
 ##   filter  : potongan zoom Binar dengan filter Nearest / Linear / Linear+mipmap.
@@ -28,6 +28,11 @@ extends Node
 ##             membuka briefing. Dilaporkan: tumpang-tindih gapura dengan HUD.
 ##             Gambar: depan, lompat_depan, akhir, lewat, lompat_lewat, briefing,
 ##             dan hujan_lewat_skala020 (pembanding skala GATE_COMPARE_SCALE).
+##   rintangan: runner diam (proses dimatikan setelah Binar menapak). Dasar gambar
+##             kayu dan batu, kaki Binar (tanpa bayangan) dan garis rumput tanah
+##             diukur dari selisih piksel render dengan/tanpa objek itu. Dasar
+##             gambar rintangan harus sejajar kaki Binar (toleransi RINTANGAN_TOL);
+##             hitbox tetap obstacle_collision_size, dasarnya = ground_top.
 ##   tepi    : Hutan Hujan dan Sabana: batas kamera = CAMERA_EDGE_INSET, Binar
 ##             mulai di x maks(PlayerStart, PLAYER_START_X), menempel tembok kiri tanpa terpotong, lalu
 ##             jalan ke ujung kanan. Di tiap gambar, 3 kolom terluar kiri/kanan
@@ -70,6 +75,7 @@ func _ready() -> void:
 	if _want("gapura"):
 		for b in ["hujan", "sabana"]:
 			await _check_gapura(b)
+	if _want("rintangan"): await _check_rintangan()
 	if _want("tepi"):
 		for b in ["hujan", "sabana"]:
 			await _check_tepi(b)
@@ -855,4 +861,134 @@ func _check_tepi(biome_id: String) -> void:
 	await _shot_edges("tepi_%s_kanan" % biome_id)
 	AudioManager.stop_voice()
 	ex.queue_free()
+	await _wait(0.3)
+
+
+# ------------------------------------------------- rintangan runner --
+
+## Selisih dasar gambar rintangan vs kaki Binar yang masih diterima (px desain).
+const RINTANGAN_TOL := 0.5
+
+
+## Render ulang lalu ambil gambar viewport.
+func _grab() -> Image:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
+## Kotak piksel (px desain) yang berubah saat node disembunyikan.
+func _diff_rect(node: CanvasItem) -> Rect2:
+	var a := await _grab()
+	node.visible = false
+	var b := await _grab()
+	node.visible = true
+	var k := float(a.get_width()) / 640.0
+	var minx := 1 << 30
+	var miny := 1 << 30
+	var maxx := -1
+	var maxy := -1
+	for y in a.get_height():
+		for x in a.get_width():
+			var ca := a.get_pixel(x, y)
+			var cb := b.get_pixel(x, y)
+			if absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b) > 0.06:
+				minx = mini(minx, x)
+				maxx = maxi(maxx, x)
+				miny = mini(miny, y)
+				maxy = maxi(maxy, y)
+	if maxx < 0:
+		return Rect2()
+	return Rect2(minx / k, miny / k, (maxx + 1 - minx) / k, (maxy + 1 - miny) / k)
+
+
+## Baris teratas tanah (px desain) yang tertutup penuh di rentang kolom [x0, x1].
+func _ground_line(mg: Node, x0: float, x1: float) -> Vector2:
+	var node: CanvasItem = mg._ground_scroll_node
+	var a := await _grab()
+	node.visible = false
+	var b := await _grab()
+	node.visible = true
+	var k := float(a.get_width()) / 640.0
+	var top := INF
+	var solid := INF
+	for y in a.get_height():
+		var hit := 0
+		var n := 0
+		for x in range(int(x0 * k), int(x1 * k)):
+			n += 1
+			var ca := a.get_pixel(x, y)
+			var cb := b.get_pixel(x, y)
+			if absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b) > 0.06:
+				hit += 1
+		if hit > 0 and top == INF:
+			top = y / k
+		if n > 0 and hit >= n * 0.9 and solid == INF:
+			solid = y / k
+	return Vector2(top, solid)
+
+
+func _check_rintangan() -> void:
+	seed(4242)
+	var mg := _make_runner()
+	add_child(mg)
+	var p: BinarPlayer = mg._player
+	for i in 90:
+		await get_tree().physics_frame
+		if p.is_on_floor() and i > 30:
+			break
+	# Bekukan runner: tidak ada spawn/geser/harimau lagi.
+	for ob in mg._obstacles.duplicate():
+		mg._remove_obstacle(ob)
+	mg.process_mode = Node.PROCESS_MODE_DISABLED
+	if mg._tiger != null:
+		mg._tiger.visible = false
+	# Satu batu dan satu kayu, dibuat lewat _spawn_obstacle() asli.
+	var made := {}
+	var tries := 0
+	while made.size() < 2 and tries < 40:
+		tries += 1
+		mg._spawn_obstacle()
+		var ob: Node2D = mg._obstacles.back()
+		var visual: Node2D = null
+		for c in ob.get_children():
+			if c is Node2D and not (c is CollisionShape2D):
+				visual = c
+		var kind := "batu" if visual != null and String(visual.name).begins_with("Rock") else "kayu"
+		if made.has(kind):
+			mg._remove_obstacle(ob)
+			continue
+		ob.position.x = 330.0 if kind == "batu" else 470.0
+		made[kind] = [ob, visual]
+	await _wait(0.1)
+	await _shot("rintangan")
+	var feet := await _diff_rect(p.sprite)
+	var shadow_node := p.get_node_or_null("Shadow") as CanvasItem
+	var shadow := Rect2()
+	if shadow_node != null:
+		shadow = await _diff_rect(shadow_node)
+	print("[binar] rintangan: ground_top %.1f, kaki Binar (gambar) bawah y %.2f, bayangan y %.2f..%.2f" % [
+		mg.ground_top, feet.end.y, shadow.position.y, shadow.end.y])
+	for kind in ["batu", "kayu"]:
+		if not made.has(kind):
+			_fail("rintangan: %s tidak muncul" % kind)
+			continue
+		var ob: Node2D = made[kind][0]
+		var visual: Node2D = made[kind][1]
+		var r := await _diff_rect(visual)
+		var g := await _ground_line(mg, r.position.x + 2.0, r.end.x - 2.0)
+		var cs := ob.get_child(0) as CollisionShape2D
+		var box: Vector2 = (cs.shape as RectangleShape2D).size
+		var hit_bottom := ob.position.y + cs.position.y + box.y / 2.0
+		var gap := feet.end.y - r.end.y
+		print("[binar] rintangan %s: gambar y %.2f..%.2f (offset gambar %.2f), dasar vs kaki Binar %+.2f px, rumput tanah mulai y %.2f / penuh y %.2f, hitbox %s dasar y %.2f" % [
+			kind, r.position.y, r.end.y, visual.position.y, gap, g.x, g.y, box, hit_bottom])
+		if absf(gap) > RINTANGAN_TOL:
+			_fail("rintangan %s: dasar gambar %.2f px dari kaki Binar" % [kind, gap])
+		if box != mg.obstacle_collision_size or absf(hit_bottom - mg.ground_top) > 0.01:
+			_fail("rintangan %s: hitbox berubah (%s, dasar %.2f)" % [kind, box, hit_bottom])
+	await _shot("rintangan_akhir")
+	mg.queue_free()
 	await _wait(0.3)

@@ -28,6 +28,13 @@ const SHADOW := Color(0.15, 0.08, 0.02, 0.55)
 const PLANK_FONT_SIZE := 24
 ## Ukuran font tombol KREDIT dan judul popup (MULAI BARU?, KREDIT).
 const CREDITS_FONT_SIZE := 24
+## Versi web (itch.io): tab browser tidak bisa ditutup dari game, jadi papan
+## EXIT menjadi tombol layar penuh (nyala/mati bergantian, label tetap).
+## Lebar isi papan EXIT 123 px (di antara text_margin). Dicek di screenshot:
+## "LAYAR PENUH" 24 (147 px) keluar papan, "FULLSCREEN" 24 (130 px) menyentuh
+## tepi kanan, "FULLSCREEN" 22 (119 px) muat rapi, sebahasa dengan PLAY/SETTING.
+const WEB_FULLSCREEN_TEXT := "FULLSCREEN"
+const WEB_FULLSCREEN_FONT_SIZE := 22
 const POPUP_TITLE_FONT_SIZE := 28
 
 @onready var _background: TextureRect = $Background
@@ -45,7 +52,12 @@ func _ready() -> void:
 
 	_style_plank(_play_button, _on_start)
 	_style_plank(_setting_button, _open_settings)
-	_style_plank(_exit_button, _on_exit)
+	if GameState.is_web():
+		_style_plank(_exit_button, _on_web_fullscreen)
+		_exit_button.text = WEB_FULLSCREEN_TEXT
+		_exit_button.add_theme_font_size_override("font_size", WEB_FULLSCREEN_FONT_SIZE)
+	else:
+		_style_plank(_exit_button, _on_exit)
 	_style_credits(_credits_button)
 
 
@@ -254,6 +266,15 @@ func _start_new_game(dim: CanvasItem, box: CanvasItem) -> void:
 
 func _on_exit() -> void:
 	get_tree().quit()
+
+
+## Versi web: layar penuh nyala/mati. Bila halaman induk (iframe itch.io)
+## tidak mengizinkan layar penuh, tombol diam saja: tanpa cek ini Godot
+## menulis ERROR "The request was denied" di console tiap kali ditekan.
+func _on_web_fullscreen() -> void:
+	if not bool(JavaScriptBridge.eval("document.fullscreenEnabled === true", true)):
+		return
+	GameState.toggle_fullscreen()
 
 
 ## Popup pengaturan memakai komponen bersama (scenes/settings_popup.tscn),
