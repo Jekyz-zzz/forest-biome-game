@@ -79,6 +79,8 @@ var settings := {"music_volume": 100, "sfx_volume": 100, "music_last": 100, "sfx
 ## Tutorial "Tekan E atau klik gelembung untuk lanjut" di gelembung bicara
 ## explore sudah dilihat. Save lama tanpa key ini = belum pernah.
 var bubble_tutorial_seen := false
+## Popup Cara Main otomatis di explore pertama setelah New Game.
+var howto_seen := false
 var biome_progress: Dictionary = {}
 var current_biome := "hujan"
 var last_run: Dictionary = {}
@@ -357,6 +359,7 @@ func new_game() -> void:
 	announced_map_stage = 0
 	announced_completed.clear()
 	bubble_tutorial_seen = false  # perangkat bisa dipakai bergantian
+	howto_seen = false
 	save_game()
 	coins_changed.emit(coins)
 
@@ -384,6 +387,14 @@ func mark_bubble_tutorial_seen() -> void:
 	save_game()
 
 
+## Dipanggil explore saat popup Cara Main (tutorial pertama) ditampilkan.
+func mark_howto_seen() -> void:
+	if howto_seen:
+		return
+	howto_seen = true
+	save_game()
+
+
 func save_game() -> void:
 	var data := {
 		"coins": coins,
@@ -397,6 +408,7 @@ func save_game() -> void:
 		"announced_map_stage": announced_map_stage,
 		"announced_completed": announced_completed,
 		"bubble_tutorial_seen": bubble_tutorial_seen,
+		"howto_seen": howto_seen,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -428,6 +440,7 @@ func load_game() -> void:
 	settings.merge(loaded_settings, true)
 	_migrate_settings(loaded_settings)
 	bubble_tutorial_seen = bool(data.get("bubble_tutorial_seen", false))
+	howto_seen = bool(data.get("howto_seen", true))  # save lama = sudah pernah lihat
 
 	var loaded_progress: Dictionary = data.get("biome_progress", {})
 	biome_progress.clear()
