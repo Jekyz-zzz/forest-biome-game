@@ -398,13 +398,18 @@ func _time_up() -> void:
 	_finish(true, stars, float(_passed))
 
 func _setup_tiger_anim(tiger: Node2D) -> void:
-	# Kalau sudah ada AnimatedSprite2D, pakai itu.
+	# Kalau sudah ada AnimatedSprite2D (dari scene), pakai dan rapikan.
 	var existing := tiger.get_node_or_null("Anim") as AnimatedSprite2D
 	if existing == null:
 		existing = tiger.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if existing != null:
 		existing.visible = true
-		existing.play()
+		_configure_tiger_anim(existing)
+		_play_tiger_anim(existing)
+		# Sembunyikan body placeholder kalau masih ada.
+		var body_old := tiger.get_node_or_null("Body") as CanvasItem
+		if body_old != null:
+			body_old.visible = false
 		return
 
 	# Ambil tekstur spritesheet dari Placeholder Body (art), lalu sembunyikan.
@@ -447,3 +452,42 @@ func _setup_tiger_anim(tiger: Node2D) -> void:
 	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tiger.add_child(anim)
 	anim.play()
+
+func _configure_tiger_anim(anim: AnimatedSprite2D) -> void:
+	var tex := _tiger_frame_texture(anim)
+	var frame_h := float(tex.get_height()) if tex != null else 969.0
+	var frame_w := float(tex.get_width()) if tex != null else 1330.0
+	if frame_h <= 0.0:
+		frame_h = 969.0
+	if frame_w <= 0.0:
+		frame_w = 1330.0
+	# Kaki harimau di titik origin node (ground_top).
+	anim.centered = false
+	anim.offset = Vector2(-frame_w / 2.0, -frame_h)
+	var scale_factor := TIGER_DISPLAY_HEIGHT / frame_h
+	anim.scale = Vector2.ONE * scale_factor
+	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+func _play_tiger_anim(anim: AnimatedSprite2D) -> void:
+	if anim.sprite_frames == null:
+		return
+	var anim_name := &"run"
+	if not anim.sprite_frames.has_animation(anim_name):
+		var names := anim.sprite_frames.get_animation_names()
+		if names.size() > 0:
+			anim_name = StringName(names[0])
+		else:
+			return
+	anim.animation = anim_name
+	anim.play()
+
+
+func _tiger_frame_texture(anim: AnimatedSprite2D) -> Texture2D:
+	if anim.sprite_frames == null:
+		return null
+	var names := anim.sprite_frames.get_animation_names()
+	for anim_name in names:
+		if anim.sprite_frames.get_frame_count(anim_name) > 0:
+			return anim.sprite_frames.get_frame_texture(anim_name, 0)
+	return null
