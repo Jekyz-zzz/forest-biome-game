@@ -53,6 +53,13 @@ const GROUND_TILE_OFFSET_Y := -8.822
 	"Foreground": 0.55,
 }
 
+## Spritesheet harimau pengejar (kolom x baris).
+const TIGER_SHEET_COLS := 3
+const TIGER_SHEET_ROWS := 2
+const TIGER_ANIM_FPS := 8.0
+## Tinggi tampilan harimau di game (px). Lebar menyesuaikan proporsi frame.
+const TIGER_DISPLAY_HEIGHT := 110.0
+
 var _player: CharacterBody2D
 var _tiger: Node2D
 var _tiger_x := -160.0
@@ -140,6 +147,7 @@ func _build_world() -> void:
 		_tiger = _tiger_proto.duplicate() as Node2D
 		_tiger.visible = true
 		_tiger.position = Vector2(_tiger_x, ground_top)
+		_setup_tiger_anim(_tiger)
 		add_child(_tiger)
 		_tiger_proto.visible = false
 
@@ -388,3 +396,54 @@ func _time_up() -> void:
 	elif _hits == 2:
 		stars = 1
 	_finish(true, stars, float(_passed))
+
+func _setup_tiger_anim(tiger: Node2D) -> void:
+	# Kalau sudah ada AnimatedSprite2D, pakai itu.
+	var existing := tiger.get_node_or_null("Anim") as AnimatedSprite2D
+	if existing == null:
+		existing = tiger.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	if existing != null:
+		existing.visible = true
+		existing.play()
+		return
+
+	# Ambil tekstur spritesheet dari Placeholder Body (art), lalu sembunyikan.
+	var tex: Texture2D = null
+	var body := tiger.get_node_or_null("Body") as CanvasItem
+	if body != null:
+		if body is Placeholder:
+			tex = (body as Placeholder).art
+		body.visible = false
+	if tex == null:
+		return
+
+	var frame_w := int(tex.get_width() / TIGER_SHEET_COLS)
+	var frame_h := int(tex.get_height() / TIGER_SHEET_ROWS)
+	if frame_w <= 0 or frame_h <= 0:
+		return
+
+	var frames := SpriteFrames.new()
+	frames.remove_animation("default")
+	frames.add_animation("run")
+	frames.set_animation_speed("run", TIGER_ANIM_FPS)
+	frames.set_animation_loop("run", true)
+
+	for row in range(TIGER_SHEET_ROWS):
+		for col in range(TIGER_SHEET_COLS):
+			var atlas := AtlasTexture.new()
+			atlas.atlas = tex
+			atlas.region = Rect2(col * frame_w, row * frame_h, frame_w, frame_h)
+			frames.add_frame("run", atlas)
+
+	var anim := AnimatedSprite2D.new()
+	anim.name = "Anim"
+	anim.sprite_frames = frames
+	anim.animation = &"run"
+	# Titik asal di kaki tengah frame, supaya sejajar dengan ground_top.
+	anim.centered = false
+	anim.offset = Vector2(-frame_w / 2.0, -frame_h)
+	var scale_factor := TIGER_DISPLAY_HEIGHT / float(frame_h)
+	anim.scale = Vector2.ONE * scale_factor
+	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	tiger.add_child(anim)
+	anim.play()
