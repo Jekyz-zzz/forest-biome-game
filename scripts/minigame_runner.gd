@@ -39,6 +39,10 @@ const OBSTACLE_ART_SINK := {"rock": 3.11, "log": 1.33}
 
 ## Tinggi badan harimau yang terlihat di game (px). Naikkan kalau mau lebih besar.
 const TIGER_HEIGHT := 110.0
+## Pengali ukuran TAMPILAN harimau (gambar saja; hitbox, aturan tangkap,
+## kecepatan, dan lompat tidak terpengaruh). Moncong tetap di titik yang sama,
+## badan memanjang ke kiri; kaki tetap di tanah (offset per frame ikut skala).
+const TIGER_VISUAL_SCALE := 1.5
 ## Posisi moncong harimau saat game mulai (px dari kiri layar).
 const TIGER_NOSE_START_X := 90.0
 
@@ -417,7 +421,7 @@ func _setup_tiger_anim(tiger: Node2D) -> void:
 
 	# Titik origin node = kaki paling bawah dan ujung moncong.
 	anim.centered = false
-	anim.scale = Vector2.ONE * (TIGER_HEIGHT / used.size.y)
+	anim.scale = Vector2.ONE * (TIGER_HEIGHT * TIGER_VISUAL_SCALE / used.size.y)
 	anim.offset = Vector2(-used.end.x, -used.end.y)
 	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	anim.visible = true
