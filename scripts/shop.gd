@@ -720,17 +720,36 @@ func _refresh_cards() -> void:
 	_anchor_top_right(_cards_button, CARDS_BUTTON_TOP)  # lebar ikut teks baru
 
 
+func _card_texture(card_id: String) -> Texture2D:
+	var card: Dictionary = GameState.CARDS.get(card_id, {})
+	var path := String(card.get("image", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+
 func _make_card_row(card_id: String, count: int) -> Control:
 	var card: Dictionary = GameState.CARDS.get(card_id, {})
 
 	var col := UI.vbox(3)
 	var top := UI.hbox(5)
 
-	var chip := ColorRect.new()
-	chip.color = card.get("color", Color.WHITE)
-	chip.custom_minimum_size = Vector2(10, 10)
-	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(chip)
+	var tex := _card_texture(card_id)
+	if tex != null:
+		var thumb := TextureRect.new()
+		thumb.texture = tex
+		thumb.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumb.custom_minimum_size = Vector2(34, 46)
+		thumb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(thumb)
+	else:
+		var chip := ColorRect.new()
+		chip.color = card.get("color", Color.WHITE)
+		chip.custom_minimum_size = Vector2(10, 10)
+		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(chip)
 
 	var name_l := UI.label(String(card.get("name", card_id)), 10)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -794,16 +813,27 @@ func _show_reveal(card_id: String) -> void:
 	box.add_child(v)
 	v.add_child(UI.label("Kamu mendapat kartu!", 15, Color("bdf2a0"), HORIZONTAL_ALIGNMENT_CENTER))
 
-	var chip_holder := Control.new()
-	chip_holder.custom_minimum_size = Vector2(0, 46)
-	v.add_child(chip_holder)
-	var chip := Panel.new()
-	var sb := UI.flat(card.get("color", Color.WHITE), 10)
-	sb.set_content_margin_all(0)
-	chip.add_theme_stylebox_override("panel", sb)
-	chip.position = Vector2(172, 4)
-	chip.size = Vector2(38, 38)
-	chip_holder.add_child(chip)
+	var tex := _card_texture(card_id)
+	if tex != null:
+		var art := TextureRect.new()
+		art.texture = tex
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.custom_minimum_size = Vector2(180, 240)
+		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(art)
+	else:
+		var chip_holder := Control.new()
+		chip_holder.custom_minimum_size = Vector2(0, 46)
+		v.add_child(chip_holder)
+		var chip := Panel.new()
+		var sb := UI.flat(card.get("color", Color.WHITE), 10)
+		sb.set_content_margin_all(0)
+		chip.add_theme_stylebox_override("panel", sb)
+		chip.position = Vector2(172, 4)
+		chip.size = Vector2(38, 38)
+		chip_holder.add_child(chip)
 
 	v.add_child(UI.label(
 		String(card.get("name", card_id)), 19, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 330

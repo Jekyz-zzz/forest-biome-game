@@ -1,31 +1,7 @@
 extends MinigameBase
-## Mini-game Hutan Hujan Tropis: "Lari dari terkaman Harimau Sumatera!"
-## Lompati rintangan; setiap tabrakan membuat harimau makin dekat.
-##
-## Semua placeholder ada sebagai node ColorRect di scenes/minigame_runner.tscn:
-## - Placeholders/Sky, Ground, Moss, BgTrees
-## - Placeholders/Parallax: latar Hutan Hujan 3 lapis yang bergulir otomatis
-## - Tanah: ground_hujan_mid.png (sama dengan explore) dibuat lewat kode dan
-##   bergulir secepat rintangan (lihat GROUND_TILE). Placeholders/Ground dan
-##   Moss jadi cadangan bila gambar tanah tidak ada.
-## - Placeholders/TigerPrototype, RockPrototype, LogPrototype
-## Geser / ubah ukurannya langsung di editor. Isi properti "Art" pada node
-## Placeholder untuk mengganti blok warna dengan gambar.
-## Marker2D PlayerStart / TigerStart / ObstacleSpawn juga bisa digeser.
 
-## Lompatan khusus runner. Sengaja TIDAK ikut BinarPlayer.JUMP_VELOCITY (-527,
-## lompat explore untuk Binar 1.5x): lompatan itu 1,075 dtk di udara, sedangkan
-## jarak antarrintangan turun sampai 0,85 dtk, jadi akhir permainan tidak bisa
-## dilompati bersih (bot tes kalah di detik 29,7). Dengan -430 (0,88 dtk di udara)
-## bot menang tanpa tabrakan walau badan Binar 1.5x. Kalau jarak rintangan diubah,
-## angka ini boleh disesuaikan; cek dengan tools/screenshot_binar.tscn --only=runner.
 const RUNNER_JUMP_VELOCITY := -430.0
 
-## Tanah runner = tanah tengah Hutan Hujan di explore, diulang tanpa sambungan
-## (kolom pertama dan terakhir gambar hampir identik). Skala dan posisi sama
-## dengan node GroundArt/Hujan di explore.tscn (skala 0.110279, node y 315.178
-## dengan tanah y 324), jadi puncak rumput y 317..324 = tempat kaki Binar dan
-## dasar rintangan (ground_top).
 const GROUND_TILE_PATH := "res://assets/sprites/tiles/ground_hujan_mid.png"
 const GROUND_TILE_SCALE := 0.110279
 ## Posisi y node tanah relatif ke ground_top (315.178 - 324).
@@ -51,6 +27,8 @@ const OBSTACLE_ART_SINK := {"rock": 3.11, "log": 1.33}
 @export var tiger_creep_base := 2.0
 @export var tiger_creep_bonus := 4.0
 @export var jump_velocity := RUNNER_JUMP_VELOCITY
+## Jumlah tabrakan maksimal sebelum kalah.
+@export var max_hits := 3
 ## Kecepatan gulir tiap lapisan Placeholders/Parallax, sebagai pecahan dari
 ## kecepatan lari (_speed). Belakang paling lambat, depan paling cepat.
 @export var parallax_factors := {
@@ -58,6 +36,11 @@ const OBSTACLE_ART_SINK := {"rock": 3.11, "log": 1.33}
 	"Middle_Decor": 0.30,
 	"Foreground": 0.55,
 }
+
+## Tinggi badan harimau yang terlihat di game (px). Naikkan kalau mau lebih besar.
+const TIGER_HEIGHT := 110.0
+## Posisi moncong harimau saat game mulai (px dari kiri layar).
+const TIGER_NOSE_START_X := 90.0
 
 var _player: CharacterBody2D
 var _tiger: Node2D
@@ -145,7 +128,10 @@ func _build_world() -> void:
 	if _tiger_proto != null:
 		_tiger = _tiger_proto.duplicate() as Node2D
 		_tiger.visible = true
-		_tiger.position = Vector2(_tiger_x, ground_top)
+		_tiger.position.y = ground_top
+		_tiger.scale = Vector2.ONE
+		_setup_tiger_anim(_tiger)
+		_update_tiger_position()
 		add_child(_tiger)
 		_tiger_proto.visible = false
 
@@ -295,8 +281,7 @@ func _game_tick(delta: float) -> void:
 	# Harimau merayap makin cepat.
 	var creep := tiger_creep_base + tiger_creep_bonus * progress
 	_tiger_x += creep * delta
-	if _tiger != null:
-		_tiger.position.x = _tiger_x
+	_update_tiger_position()
 	var gap := _player.position.x - _tiger_x
 	_danger_label.text = "Harimau dekat!" if gap < 150.0 else ""
 	if _tiger_x >= _player.position.x - 70.0:
@@ -363,14 +348,21 @@ func _on_obstacle_hit(body: Node2D, ob: Node2D) -> void:
 
 	_hits += 1
 	_tiger_x += 55.0
-	if _tiger != null:
-		_tiger.position.x = _tiger_x
+	_update_tiger_position()
 	_player.position.x -= 14.0
-	_show_floating_text("Tersandung! Harimau makin dekat!", Color("e8a9a9"))
+
 	var tw := create_tween()
 	tw.tween_property(_player, "modulate", Color(1.0, 0.5, 0.5), 0.1)
 	tw.tween_property(_player, "modulate", Color.WHITE, 0.25)
 	_remove_obstacle(ob)
+
+	if _hits >= max_hits:
+		_show_floating_text("Harimau menangkapmu!", Color("e8a9a9"))
+		_finish(false)
+		return
+
+	var sisa := max_hits - _hits
+	_show_floating_text("Tersandung! Sisa nyawa: %d" % sisa, Color("e8a9a9"))
 
 
 func _remove_obstacle(ob: Node2D) -> void:
@@ -380,8 +372,59 @@ func _remove_obstacle(ob: Node2D) -> void:
 
 func _time_up() -> void:
 	var stars := 1
-	if _hits == 0:
+	if _hits <= 0:
 		stars = 3
-	elif _hits <= 2:
+	elif _hits == 1:
 		stars = 2
+	elif _hits == 2:
+		stars = 1
 	_finish(true, stars, float(_passed))
+
+
+func _setup_tiger_anim(tiger: Node2D) -> void:
+	# Cari AnimatedSprite2D apa pun namanya (boleh juga node prototipenya sendiri).
+	var anim := tiger as AnimatedSprite2D
+	if anim == null:
+		var found := tiger.find_children("*", "AnimatedSprite2D", true, false)
+		if not found.is_empty():
+			anim = found[0] as AnimatedSprite2D
+	if anim == null or anim.sprite_frames == null:
+		push_warning("TigerPrototype belum punya AnimatedSprite2D / SpriteFrames")
+		return
+	# Buang geseran manual dari editor supaya posisinya ikut TigerPrototype.
+	if anim != tiger:
+		anim.position = Vector2.ZERO
+
+	var anim_name := &"run"
+	if not anim.sprite_frames.has_animation(anim_name):
+		anim_name = anim.animation
+	# Ukur area gambar yang tidak transparan di semua frame, supaya ruang
+	# kosong di frame tidak membuat harimau melayang.
+	var used := Rect2i()
+	for i in anim.sprite_frames.get_frame_count(anim_name):
+		var img := anim.sprite_frames.get_frame_texture(anim_name, i).get_image()
+		if img.is_compressed():
+			img.decompress()
+		var r := img.get_used_rect()
+		if r.has_area():
+			used = r if not used.has_area() else used.merge(r)
+	if not used.has_area():
+		return
+
+	# Titik origin node = kaki paling bawah dan ujung moncong.
+	anim.centered = false
+	anim.scale = Vector2.ONE * (TIGER_HEIGHT / used.size.y)
+	anim.offset = Vector2(-used.end.x, -used.end.y)
+	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	anim.visible = true
+	anim.play(anim_name)
+
+
+## Gambar harimau mengikuti _tiger_x: mulai terlihat di TIGER_NOSE_START_X dan
+## moncongnya sampai ke Binar tepat saat _tiger_x mencapai batas tertangkap.
+func _update_tiger_position() -> void:
+	if _tiger == null:
+		return
+	var catch_x := _player_start.x - 70.0
+	var t := clampf(inverse_lerp(_tiger_start.x, catch_x, _tiger_x), 0.0, 1.0)
+	_tiger.position.x = lerpf(TIGER_NOSE_START_X, _player_start.x - 20.0, t)
