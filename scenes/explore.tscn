@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=37 format=3]
 
 
 [ext_resource type="Script" path="res://scripts/explore.gd" id="1"]
@@ -27,6 +27,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/ground_hujan_mid.png" id="24_ground_hujan_mid"]
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/ground_hujan_right.png" id="25_ground_hujan_right"]
 [ext_resource type="Texture2D" path="res://assets/sprites/explore/gate_finish.png" id="32_gate_finish"]
+[ext_resource type="Texture2D" path="res://assets/sprites/plants/rumput_gajah.png" id="33_rumput_gajah"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_sabana_01"]
 atlas = ExtResource("19_sabana_01")
@@ -1337,6 +1338,7 @@ texture = ExtResource("13_sign_komodo")
 position = Vector2(2280.0, 324.0)
 
 [node name="Blade1" type="ColorRect" parent="Placeholders/Props/Sabana/TallGrass"]
+visible = false
 offset_left = -36.0
 offset_top = -70.0
 offset_right = -26.0
@@ -1346,6 +1348,7 @@ color = Color(0.6039, 0.6588, 0.3059, 1.0)
 script = ExtResource("2_ph")
 
 [node name="Blade2" type="ColorRect" parent="Placeholders/Props/Sabana/TallGrass"]
+visible = false
 offset_left = -20.0
 offset_top = -92.0
 offset_right = -10.0
@@ -1355,6 +1358,7 @@ color = Color(0.7216, 0.6627, 0.3059, 1.0)
 script = ExtResource("2_ph")
 
 [node name="Blade3" type="ColorRect" parent="Placeholders/Props/Sabana/TallGrass"]
+visible = false
 offset_left = -4.0
 offset_top = -80.0
 offset_right = 6.0
@@ -1364,6 +1368,7 @@ color = Color(0.6039, 0.6588, 0.3059, 1.0)
 script = ExtResource("2_ph")
 
 [node name="Blade4" type="ColorRect" parent="Placeholders/Props/Sabana/TallGrass"]
+visible = false
 offset_left = 12.0
 offset_top = -96.0
 offset_right = 22.0
@@ -1373,6 +1378,7 @@ color = Color(0.7216, 0.6627, 0.3059, 1.0)
 script = ExtResource("2_ph")
 
 [node name="Blade5" type="ColorRect" parent="Placeholders/Props/Sabana/TallGrass"]
+visible = false
 offset_left = 28.0
 offset_top = -72.0
 offset_right = 38.0
@@ -1380,6 +1386,12 @@ offset_bottom = 0.0
 mouse_filter = 2
 color = Color(0.6039, 0.6588, 0.3059, 1.0)
 script = ExtResource("2_ph")
+
+[node name="ArtSprite" type="Sprite2D" parent="Placeholders/Props/Sabana/TallGrass"]
+texture_filter = 4
+position = Vector2(0.0, -77.0)
+scale = Vector2(0.2, 0.2)
+texture = ExtResource("33_rumput_gajah")
 
 [node name="Sign" type="Sprite2D" parent="Placeholders/Props/Sabana/TallGrass"]
 texture_filter = 4
