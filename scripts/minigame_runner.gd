@@ -1,31 +1,7 @@
 extends MinigameBase
-## Mini-game Hutan Hujan Tropis: "Lari dari terkaman Harimau Sumatera!"
-## Lompati rintangan; setiap tabrakan membuat harimau makin dekat.
-##
-## Semua placeholder ada sebagai node ColorRect di scenes/minigame_runner.tscn:
-## - Placeholders/Sky, Ground, Moss, BgTrees
-## - Placeholders/Parallax: latar Hutan Hujan 3 lapis yang bergulir otomatis
-## - Tanah: ground_hujan_mid.png (sama dengan explore) dibuat lewat kode dan
-##   bergulir secepat rintangan (lihat GROUND_TILE). Placeholders/Ground dan
-##   Moss jadi cadangan bila gambar tanah tidak ada.
-## - Placeholders/TigerPrototype, RockPrototype, LogPrototype
-## Geser / ubah ukurannya langsung di editor. Isi properti "Art" pada node
-## Placeholder untuk mengganti blok warna dengan gambar.
-## Marker2D PlayerStart / TigerStart / ObstacleSpawn juga bisa digeser.
 
-## Lompatan khusus runner. Sengaja TIDAK ikut BinarPlayer.JUMP_VELOCITY (-527,
-## lompat explore untuk Binar 1.5x): lompatan itu 1,075 dtk di udara, sedangkan
-## jarak antarrintangan turun sampai 0,85 dtk, jadi akhir permainan tidak bisa
-## dilompati bersih (bot tes kalah di detik 29,7). Dengan -430 (0,88 dtk di udara)
-## bot menang tanpa tabrakan walau badan Binar 1.5x. Kalau jarak rintangan diubah,
-## angka ini boleh disesuaikan; cek dengan tools/screenshot_binar.tscn --only=runner.
 const RUNNER_JUMP_VELOCITY := -430.0
 
-## Tanah runner = tanah tengah Hutan Hujan di explore, diulang tanpa sambungan
-## (kolom pertama dan terakhir gambar hampir identik). Skala dan posisi sama
-## dengan node GroundArt/Hujan di explore.tscn (skala 0.110279, node y 315.178
-## dengan tanah y 324), jadi puncak rumput y 317..324 = tempat kaki Binar dan
-## dasar rintangan (ground_top).
 const GROUND_TILE_PATH := "res://assets/sprites/tiles/ground_hujan_mid.png"
 const GROUND_TILE_SCALE := 0.110279
 ## Posisi y node tanah relatif ke ground_top (315.178 - 324).
@@ -53,12 +29,10 @@ const GROUND_TILE_OFFSET_Y := -8.822
 	"Foreground": 0.55,
 }
 
-## Spritesheet harimau pengejar (kolom x baris).
-const TIGER_SHEET_COLS := 3
-const TIGER_SHEET_ROWS := 2
-const TIGER_ANIM_FPS := 8.0
-## Tinggi tampilan harimau di game (px). Lebar menyesuaikan proporsi frame.
-const TIGER_DISPLAY_HEIGHT := 110.0
+## Tinggi badan harimau yang terlihat di game (px). Naikkan kalau mau lebih besar.
+const TIGER_HEIGHT := 110.0
+## Posisi moncong harimau saat game mulai (px dari kiri layar).
+const TIGER_NOSE_START_X := 90.0
 
 var _player: CharacterBody2D
 var _tiger: Node2D
@@ -146,8 +120,10 @@ func _build_world() -> void:
 	if _tiger_proto != null:
 		_tiger = _tiger_proto.duplicate() as Node2D
 		_tiger.visible = true
-		_tiger.position = Vector2(_tiger_x, ground_top)
+		_tiger.position.y = ground_top
+		_tiger.scale = Vector2.ONE
 		_setup_tiger_anim(_tiger)
+		_update_tiger_position()
 		add_child(_tiger)
 		_tiger_proto.visible = false
 
@@ -297,8 +273,7 @@ func _game_tick(delta: float) -> void:
 	# Harimau merayap makin cepat.
 	var creep := tiger_creep_base + tiger_creep_bonus * progress
 	_tiger_x += creep * delta
-	if _tiger != null:
-		_tiger.position.x = _tiger_x
+	_update_tiger_position()
 	var gap := _player.position.x - _tiger_x
 	_danger_label.text = "Harimau dekat!" if gap < 150.0 else ""
 	if _tiger_x >= _player.position.x - 70.0:
@@ -364,8 +339,7 @@ func _on_obstacle_hit(body: Node2D, ob: Node2D) -> void:
 
 	_hits += 1
 	_tiger_x += 55.0
-	if _tiger != null:
-		_tiger.position.x = _tiger_x
+	_update_tiger_position()
 	_player.position.x -= 14.0
 
 	var tw := create_tween()
@@ -397,97 +371,51 @@ func _time_up() -> void:
 		stars = 1
 	_finish(true, stars, float(_passed))
 
+
 func _setup_tiger_anim(tiger: Node2D) -> void:
-	# Kalau sudah ada AnimatedSprite2D (dari scene), pakai dan rapikan.
-	var existing := tiger.get_node_or_null("Anim") as AnimatedSprite2D
-	if existing == null:
-		existing = tiger.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
-	if existing != null:
-		existing.visible = true
-		_configure_tiger_anim(existing)
-		_play_tiger_anim(existing)
-		# Sembunyikan body placeholder kalau masih ada.
-		var body_old := tiger.get_node_or_null("Body") as CanvasItem
-		if body_old != null:
-			body_old.visible = false
+	# Cari AnimatedSprite2D apa pun namanya (boleh juga node prototipenya sendiri).
+	var anim := tiger as AnimatedSprite2D
+	if anim == null:
+		var found := tiger.find_children("*", "AnimatedSprite2D", true, false)
+		if not found.is_empty():
+			anim = found[0] as AnimatedSprite2D
+	if anim == null or anim.sprite_frames == null:
+		push_warning("TigerPrototype belum punya AnimatedSprite2D / SpriteFrames")
 		return
+	# Buang geseran manual dari editor supaya posisinya ikut TigerPrototype.
+	if anim != tiger:
+		anim.position = Vector2.ZERO
 
-	# Ambil tekstur spritesheet dari Placeholder Body (art), lalu sembunyikan.
-	var tex: Texture2D = null
-	var body := tiger.get_node_or_null("Body") as CanvasItem
-	if body != null:
-		if body is Placeholder:
-			tex = (body as Placeholder).art
-		body.visible = false
-	if tex == null:
-		return
-
-	var frame_w := int(tex.get_width() / TIGER_SHEET_COLS)
-	var frame_h := int(tex.get_height() / TIGER_SHEET_ROWS)
-	if frame_w <= 0 or frame_h <= 0:
-		return
-
-	var frames := SpriteFrames.new()
-	frames.remove_animation("default")
-	frames.add_animation("run")
-	frames.set_animation_speed("run", TIGER_ANIM_FPS)
-	frames.set_animation_loop("run", true)
-
-	for row in range(TIGER_SHEET_ROWS):
-		for col in range(TIGER_SHEET_COLS):
-			var atlas := AtlasTexture.new()
-			atlas.atlas = tex
-			atlas.region = Rect2(col * frame_w, row * frame_h, frame_w, frame_h)
-			frames.add_frame("run", atlas)
-
-	var anim := AnimatedSprite2D.new()
-	anim.name = "Anim"
-	anim.sprite_frames = frames
-	anim.animation = &"run"
-	# Titik asal di kaki tengah frame, supaya sejajar dengan ground_top.
-	anim.centered = false
-	anim.offset = Vector2(-frame_w / 2.0, -frame_h)
-	var scale_factor := TIGER_DISPLAY_HEIGHT / float(frame_h)
-	anim.scale = Vector2.ONE * scale_factor
-	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	tiger.add_child(anim)
-	anim.play()
-
-func _configure_tiger_anim(anim: AnimatedSprite2D) -> void:
-	var tex := _tiger_frame_texture(anim)
-	var frame_h := float(tex.get_height()) if tex != null else 969.0
-	var frame_w := float(tex.get_width()) if tex != null else 1330.0
-	if frame_h <= 0.0:
-		frame_h = 969.0
-	if frame_w <= 0.0:
-		frame_w = 1330.0
-	# Kaki harimau di titik origin node (ground_top).
-	anim.centered = false
-	anim.offset = Vector2(-frame_w / 2.0, -frame_h)
-	var scale_factor := TIGER_DISPLAY_HEIGHT / frame_h
-	anim.scale = Vector2.ONE * scale_factor
-	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-
-
-func _play_tiger_anim(anim: AnimatedSprite2D) -> void:
-	if anim.sprite_frames == null:
-		return
 	var anim_name := &"run"
 	if not anim.sprite_frames.has_animation(anim_name):
-		var names := anim.sprite_frames.get_animation_names()
-		if names.size() > 0:
-			anim_name = StringName(names[0])
-		else:
-			return
-	anim.animation = anim_name
-	anim.play()
+		anim_name = anim.animation
+	# Ukur area gambar yang tidak transparan di semua frame, supaya ruang
+	# kosong di frame tidak membuat harimau melayang.
+	var used := Rect2i()
+	for i in anim.sprite_frames.get_frame_count(anim_name):
+		var img := anim.sprite_frames.get_frame_texture(anim_name, i).get_image()
+		if img.is_compressed():
+			img.decompress()
+		var r := img.get_used_rect()
+		if r.has_area():
+			used = r if not used.has_area() else used.merge(r)
+	if not used.has_area():
+		return
+
+	# Titik origin node = kaki paling bawah dan ujung moncong.
+	anim.centered = false
+	anim.scale = Vector2.ONE * (TIGER_HEIGHT / used.size.y)
+	anim.offset = Vector2(-used.end.x, -used.end.y)
+	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	anim.visible = true
+	anim.play(anim_name)
 
 
-func _tiger_frame_texture(anim: AnimatedSprite2D) -> Texture2D:
-	if anim.sprite_frames == null:
-		return null
-	var names := anim.sprite_frames.get_animation_names()
-	for anim_name in names:
-		if anim.sprite_frames.get_frame_count(anim_name) > 0:
-			return anim.sprite_frames.get_frame_texture(anim_name, 0)
-	return null
+## Gambar harimau mengikuti _tiger_x: mulai terlihat di TIGER_NOSE_START_X dan
+## moncongnya sampai ke Binar tepat saat _tiger_x mencapai batas tertangkap.
+func _update_tiger_position() -> void:
+	if _tiger == null:
+		return
+	var catch_x := _player_start.x - 70.0
+	var t := clampf(inverse_lerp(_tiger_start.x, catch_x, _tiger_x), 0.0, 1.0)
+	_tiger.position.x = lerpf(TIGER_NOSE_START_X, _player_start.x - 20.0, t)
