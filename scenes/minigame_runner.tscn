@@ -13,27 +13,27 @@
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_7v3uy"]
 atlas = ExtResource("5_tiger")
-region = Rect2(0, 0, 1330, 969)
+region = Rect2(157, 100, 900, 625)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_f8vf7"]
 atlas = ExtResource("5_tiger")
-region = Rect2(1330, 0, 1330, 969)
+region = Rect2(1519, 125, 900, 625)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_u7dvx"]
 atlas = ExtResource("5_tiger")
-region = Rect2(2660, 0, 1330, 969)
+region = Rect2(2937, 118, 900, 625)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_k1kd3"]
 atlas = ExtResource("5_tiger")
-region = Rect2(0, 969, 1330, 969)
+region = Rect2(163, 17, 900, 625)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_fn3ah"]
 atlas = ExtResource("5_tiger")
-region = Rect2(1330, 969, 1330, 969)
+region = Rect2(1544, 2, 900, 625)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_yj62l"]
 atlas = ExtResource("5_tiger")
-region = Rect2(2660, 969, 1330, 969)
+region = Rect2(2942, 0, 900, 625)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_7wdoa"]
 animations = [{
@@ -408,8 +408,12 @@ color = Color(0.3098, 0.549, 0.2471, 1)
 position = Vector2(320, 324)
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Placeholders/TigerPrototype" unique_id=1877235603]
-scale = Vector2(0.4150376, 0.39667183)
+scale = Vector2(0.33, 0.33)
+texture_filter = 4
 sprite_frames = SubResource("SpriteFrames_7wdoa")
+animation = &"default"
+centered = false
+offset = Vector2(-900, -625)
 frame_progress = 0.99968344
 
 [node name="RockPrototype" type="Node2D" parent="Placeholders" unique_id=418597157]
