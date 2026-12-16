@@ -37,12 +37,6 @@ const OBSTACLE_ART_SINK := {"rock": 3.11, "log": 1.33}
 	"Foreground": 0.55,
 }
 
-## Tinggi badan harimau yang terlihat di game (px). Naikkan kalau mau lebih besar.
-const TIGER_HEIGHT := 110.0
-## Pengali ukuran TAMPILAN harimau (gambar saja; hitbox, aturan tangkap,
-## kecepatan, dan lompat tidak terpengaruh). Moncong tetap di titik yang sama,
-## badan memanjang ke kiri; kaki tetap di tanah (offset per frame ikut skala).
-const TIGER_VISUAL_SCALE := 1.5
 ## Posisi moncong harimau saat game mulai (px dari kiri layar).
 const TIGER_NOSE_START_X := 90.0
 
@@ -127,14 +121,14 @@ func _build_world() -> void:
 			spr.sprite_frames = player_frames
 	add_child(_player)
 
-	# Harimau pengejar: duplikat prototipe yang ada di scene.
+	# Harimau pengejar: duplikat prototipe yang ada di scene. Posisi, ukuran,
+	# offset, dan animasinya diatur langsung di node Placeholders/TigerPrototype
+	# lewat editor (tidak ditimpa kode).
 	_tiger_proto = get_node_or_null("Placeholders/TigerPrototype") as Node2D
 	if _tiger_proto != null:
 		_tiger = _tiger_proto.duplicate() as Node2D
 		_tiger.visible = true
-		_tiger.position.y = ground_top
-		_tiger.scale = Vector2.ONE
-		_setup_tiger_anim(_tiger)
+		_play_tiger_anim(_tiger)
 		_update_tiger_position()
 		add_child(_tiger)
 		_tiger_proto.visible = false
@@ -385,8 +379,10 @@ func _time_up() -> void:
 	_finish(true, stars, float(_passed))
 
 
-func _setup_tiger_anim(tiger: Node2D) -> void:
-	# Cari AnimatedSprite2D apa pun namanya (boleh juga node prototipenya sendiri).
+func _play_tiger_anim(tiger: Node2D) -> void:
+	# Tampilan harimau (posisi, scale, offset, centered, frame, kecepatan animasi)
+	# diatur langsung dari node Placeholders/TigerPrototype lewat editor. Di sini
+	# hanya memastikan AnimatedSprite2D-nya berjalan.
 	var anim := tiger as AnimatedSprite2D
 	if anim == null:
 		var found := tiger.find_children("*", "AnimatedSprite2D", true, false)
@@ -395,63 +391,8 @@ func _setup_tiger_anim(tiger: Node2D) -> void:
 	if anim == null or anim.sprite_frames == null:
 		push_warning("TigerPrototype belum punya AnimatedSprite2D / SpriteFrames")
 		return
-	# Buang geseran manual dari editor supaya posisinya ikut TigerPrototype.
-	if anim != tiger:
-		anim.position = Vector2.ZERO
-
-	var anim_name := &"run"
-	if not anim.sprite_frames.has_animation(anim_name):
-		anim_name = anim.animation
-	# Ukur area gambar yang tidak transparan di semua frame, supaya ruang
-	# kosong di frame tidak membuat harimau melayang.
-	var used := Rect2i()
-	# Titik terbawah isi gambar tiap frame: frame galop yang melayang (kaki
-	# terangkat) tetap diturunkan supaya kakinya menapak tanah.
-	var frame_bottoms: Array[float] = []
-	for i in anim.sprite_frames.get_frame_count(anim_name):
-		var img := anim.sprite_frames.get_frame_texture(anim_name, i).get_image()
-		if img.is_compressed():
-			img.decompress()
-		var r := img.get_used_rect()
-		frame_bottoms.append(_solid_bottom(img, r))
-		if r.has_area():
-			used = r if not used.has_area() else used.merge(r)
-	if not used.has_area():
-		return
-
-	# Titik origin node = kaki paling bawah dan ujung moncong.
-	anim.centered = false
-	anim.scale = Vector2.ONE * (TIGER_HEIGHT * TIGER_VISUAL_SCALE / used.size.y)
-	anim.offset = Vector2(-used.end.x, -used.end.y)
-	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	anim.visible = true
-	anim.play(anim_name)
-	# Kaki tiap frame selalu di tanah (bukan hanya frame terendah).
-	var foot_x := -float(used.end.x)
-	var pin_feet := func() -> void:
-		if anim.animation == anim_name and anim.frame < frame_bottoms.size():
-			anim.offset = Vector2(foot_x, -frame_bottoms[anim.frame])
-	anim.frame_changed.connect(pin_feet)
-	pin_feet.call()
-
-
-## Titik terbawah kaki di satu frame: baris terendah dengan >= 3 piksel padat
-## (alpha > 0,5). get_used_rect() tidak dipakai karena piksel liar hampir
-## transparan di dasar sel gambar membuat "tanah" harimau terlalu rendah, jadi
-## kakinya tampak melayang.
-func _solid_bottom(img: Image, used: Rect2i) -> float:
-	if not used.has_area():
-		return 0.0
-	var y := used.end.y - 1
-	while y >= used.position.y:
-		var solid := 0
-		for x in range(used.position.x, used.end.x, 3):
-			if img.get_pixel(x, y).a > 0.5:
-				solid += 1
-				if solid >= 3:
-					return float(y + 1)
-		y -= 1
-	return float(used.end.y)
+	if not anim.is_playing():
+		anim.play()
 
 
 ## Gambar harimau mengikuti _tiger_x: mulai terlihat di TIGER_NOSE_START_X dan

@@ -359,16 +359,17 @@ Node yang bisa diedit:
 | `Placeholders/Parallax` | Latar bergulir otomatis: parallax Hutan Hujan 3 lapis (`Base`, lalu `BG_Decor`, `Middle_Decor`, `Foreground` dari `assets/ui/screens/`, sama seperti explore). Tiap lapisan punya `A`/`B`; `B` dicerminkan, dan salinan ketiga `A2` ditambahkan script saat main. Selama node ini ada, `Sky` (start.png) dan `BgTrees` disembunyikan. Hapus node ini untuk kembali ke latar diam. |
 | `Placeholders/Sky`, `Ground`, `Moss`, `BgTrees` | Latar diam lama (cadangan bila `Parallax` tidak ada), tanah, lumut, dan pohon belakang. `Ground` dan `Moss` disembunyikan selama tanah bergulir aktif. |
 | Tanah bergulir (dibuat script: `Placeholders/GroundScroll/Tile`) | Tanah Hutan Hujan sama dengan explore: `assets/sprites/tiles/ground_hujan_mid.png` diulang (tepi kiri-kanan gambar menyambung), skala 0.110279, node di y `ground_top` - 8,822 (konstanta `GROUND_TILE_*` di `minigame_runner.gd`). Bergeser `_speed * delta` per frame, sama persis dengan rintangan, jadi batu/kayu tidak meluncur di atas tanah; berhenti saat Jeda, game over, selesai, dan Freeze. Ganti gambarnya dengan menimpa file itu (harus tetap menyambung kiri-kanan). Cek: `tools/screenshot_binar.tscn -- --only=runner` (bot 30 dtk: sinkron tanah-rintangan, tidak ada garis di sambungan). |
-| `Placeholders/TigerPrototype` | Bentuk harimau (diduplikasi saat game berjalan). Gambar: `assets/sprites/minigames/hujan/challenge_tiger.png`. |
+| `Placeholders/TigerPrototype` | Bentuk harimau (diduplikasi saat game berjalan). Atur posisi, ukuran (`scale`), `offset`, `centered`, `texture_filter`, dan animasi langsung di node `AnimatedSprite2D` lewat editor; skrip hanya memutar animasinya tanpa menimpa properti tampilan. Gambar: `assets/sprites/minigames/hujan/challenge_tiger.png`. |
 | `Placeholders/RockPrototype`, `LogPrototype` | Bentuk rintangan batu dan kayu. Gambar: `assets/sprites/minigames/hujan/challenge_rock.png` dan `challenge_log.png`. |
 | `PlayerStart`, `TigerStart`, `ObstacleSpawn` | Marker posisi awal pemain, harimau, dan munculnya rintangan. |
 | `GroundCollision` | Collision tanah. Geser Y-nya untuk mengubah permukaan tanah. |
 
 **Mengganti aset tantangan:** timpa langsung ketiga file di
 `assets/sprites/minigames/hujan/` (`challenge_tiger.png`, `challenge_rock.png`,
-`challenge_log.png`) tanpa mengubah nama. Ukuran gambar akan diskalakan mengikuti
+`challenge_log.png`) tanpa mengubah nama. Untuk batu/kayu, ukuran gambar mengikuti
 kotak `Body` pada prototipe; ubah `offset_*` node `Body` bila rasio gambar baru
-berbeda.
+berbeda. Untuk harimau, atur posisi/ukuran/offset di node `AnimatedSprite2D` pada
+`Placeholders/TigerPrototype`.
 
 Inspector root **MinigameRunner**:
 
