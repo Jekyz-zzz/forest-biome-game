@@ -389,7 +389,7 @@ Inspector root **MinigameRunner**:
 | `obstacle_collision_size` | Ukuran kotak collision rintangan. |
 | `base_speed`, `max_speed_bonus` | Kecepatan lari awal dan tambahannya. |
 | `parallax_factors` | Kecepatan gulir tiap lapisan `Parallax`, sebagai pecahan dari kecepatan lari (default BG_Decor 0.12, Middle_Decor 0.30, Foreground 0.55). Latar berhenti saat Jeda, game over, selesai, dan kartu Freeze. |
-| `tiger_creep_base`, `tiger_creep_bonus` | Kecepatan harimau mendekat. |
+| `tiger_creep_base`, `tiger_creep_bonus` | Kecepatan harimau mendekat (default 1,5 dan 3,0). Dipilih supaya dengan sisa 1 nyawa (2 tabrakan) harimau tetap tidak menangkap Binar sampai waktu habis, jadi hasilnya bintang 1; kalah terjadi saat tabrakan ke-3. |
 | `jump_velocity` | Kekuatan lompat (makin negatif makin tinggi). Bawaan = konstanta `RUNNER_JUMP_VELOCITY` (-430), sengaja tidak ikut lompatan explore Binar 1.5x supaya jarak rintangan tersempit tetap bisa dilompati (alasan di komentar script). |
 
 **Lompat dengan sentuhan / mouse:** ketuk atau klik di mana saja di area permainan (tahan = terus

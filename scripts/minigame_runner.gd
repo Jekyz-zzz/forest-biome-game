@@ -24,8 +24,11 @@ const OBSTACLE_ART_SINK := {"rock": 3.11, "log": 1.33}
 @export var obstacle_collision_size := Vector2(26, 26)
 @export var base_speed := 240.0
 @export var max_speed_bonus := 90.0
-@export var tiger_creep_base := 2.0
-@export var tiger_creep_bonus := 4.0
+## Kecepatan harimau mendekat. Dipilih supaya dengan 2 tabrakan (sisa 1 nyawa)
+## harimau tetap tidak menangkap Binar sampai waktu habis (hasil 1 bintang);
+## kalah terjadi saat tabrakan ke-3.
+@export var tiger_creep_base := 1.5
+@export var tiger_creep_bonus := 3.0
 @export var jump_velocity := RUNNER_JUMP_VELOCITY
 ## Jumlah tabrakan maksimal sebelum kalah.
 @export var max_hits := 3
