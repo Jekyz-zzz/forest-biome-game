@@ -424,7 +424,7 @@ konstanta `TOTAL_TRASH` di `scripts/minigame_trash.gd`.
 
 | Scene | Node yang bisa diedit |
 | --- | --- |
-| `intro.tscn` | `Background` (ColorRect), `Video` (VideoStreamPlayer, `assets/video/intro.ogv`), `SkipButton`. Lihat "Video intro" di bawah. |
+| `intro.tscn` | `Background` (ColorRect), `Video` (VideoStreamPlayer, `assets/video/intro.ogv`), `StoryText` (subtitle), `SkipButton`. Lihat "Video intro" di bawah. |
 | `quiz.tscn` | `Background` (TextureRect, `assets/ui/results/result_bg.png`). Isi layar dibuat lewat kode, lihat "Layar kuis" di bawah. |
 | `shop.tscn` | `Background` (TextureRect, `assets/ui/shop/shop_bg.png`), `Items/Bibit`, `Items/SuperPupuk`, `Items/Kompos` (barang kios; posisi, ukuran, gambar aman diubah, **jangan ubah `item_id`**). Lihat "Toko" di bawah. |
 | `results.tscn` | `Background` (tertutup latar `ResultBoard`), `ConfettiLeaf` (prototipe konfeti; diduplikasi saat menang). |
@@ -440,7 +440,8 @@ Intro pembuka berupa **satu video** yang sudah memuat gambar, latar, musik, efek
 | Ganti video | Timpa `assets/video/intro.ogv` dengan nama sama, atau pilih stream lain di node `Video` (Inspector). Mengganti nama file harus ikut mengubah `stream` di `scenes/intro.tscn`. |
 | Suara | Audio video ikut diputar oleh node `Video` (bus `SFX`, volume lewat `volume_db` di Inspector). Tidak ada BGM/voice over terpisah: `SCENE_MUSIC` tidak punya entri `intro`, file `bgm_intro` dan `intro_1..5` tidak dipakai lagi. |
 | Lewati | Tombol `SkipButton` ("Lewati >") menghentikan video lalu pindah ke `scenes/map.tscn`; saat video selesai normal, sinyal `finished` juga pindah ke peta. Tanpa stream, langsung ke peta. |
-| Edit tampilan | Buka `scenes/intro.tscn`: `Background` (warna latar gelap sebelum/selama video), `Video` (`expand = true`, memenuhi layar), `SkipButton` (posisi, ukuran, teks, font size). |
+| Subtitle | Node `StoryText` (Label; gaya, posisi, ukuran font di Inspector) dan daftar `SUBTITLES` di `scripts/intro.gd` (teks + `start`/`end` detik mengikuti voice over video; fade `SUBTITLE_FADE_IN`/`SUBTITLE_FADE_OUT`). Kalau video diganti, sesuaikan waktu subtitle. |
+| Edit tampilan | Buka `scenes/intro.tscn`: `Background` (warna latar gelap sebelum/selama video), `Video` (`expand = true`, memenuhi layar), `StoryText` (subtitle), `SkipButton` (posisi, ukuran, teks, font size). |
 
 Cek cepat: `godot --headless --path . --fixed-fps 60 --quit-after 120 res://scenes/intro.tscn` (harus tanpa error), atau `screenshot_ui --only=intro`.
 
