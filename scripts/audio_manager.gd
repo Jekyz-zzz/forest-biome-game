@@ -31,7 +31,7 @@ const SFX_PLAYERS := 8
 ## (peta, toko) tanpa musik.
 const SCENE_MUSIC := {
 	"main_menu": ["bgm_menu", 0.0],
-	"intro": ["bgm_intro", -3.0],
+	# intro memutar video yang audionya sudah menyatu (tanpa BGM terpisah).
 	"explore": ["bgm_{biome}", 0.0],
 	"minigame_fire": ["bgm_{biome}", 0.0],
 	"minigame_trash": ["bgm_{biome}", 0.0],

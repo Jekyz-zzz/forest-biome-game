@@ -34,8 +34,6 @@ func _ready() -> void:
 		await _shot_menu_to_intro()
 	if _want("intro"):
 		await _shot_simple("res://scenes/intro.tscn", "intro", 1.5)
-		await _shot_intro_slides()
-	if _want("intro") or _only.has("tunas"): await _shot_sprout()
 	if _want("map"): await _shot_map()
 	if _want("quiz"): await _shot_quiz()
 	if _want("shop"): await _shot_shop()
@@ -55,7 +53,7 @@ func _ready() -> void:
 	if _want("trash"): await _shot_minigame("res://scenes/minigame_trash.tscn", "mangrove", "trash")
 
 	# Ringkasan cek menu utama 16:9, tombol peta, ikon Ulangi, menu Jeda,
-	# tombol Mulai, papan hasil, dan tunas intro (lihat _ui_fail).
+	# tombol Mulai, dan papan hasil (lihat _ui_fail).
 	for p in _ui_problems:
 		print("[screenshot_ui] MASALAH: ", p)
 	print("[screenshot_ui] rapikan ui: masalah layout: %d" % _ui_problems.size())
@@ -802,25 +800,6 @@ func _shot_result_scene(shot_name: String) -> void:
 	_check_result_buttons(scene, shot_name)
 	await _shot(shot_name)
 	scene.queue_free()
-	await get_tree().process_frame
-
-
-func _shot_intro_slides() -> void:
-	var intro := (load("res://scenes/intro.tscn") as PackedScene).instantiate()
-	add_child(intro)
-	await _settle()
-	intro._finished = true  # hentikan alur otomatis
-	await get_tree().create_timer(0.8).timeout
-	for i in intro.SLIDES.size():
-		var slide: Dictionary = intro.SLIDES[i]
-		intro._text.text = slide["text"]
-		intro._text.modulate.a = 1.0
-		intro._bg.art_modulate = intro.bg_tint(slide)
-		if i == intro.SLIDES.size() - 1:
-			intro._sprout.scale = Vector2.ONE
-		await _settle()
-		await _shot("intro_slide%d" % (i + 1))
-	intro.queue_free()
 	await get_tree().process_frame
 
 
@@ -1594,139 +1573,6 @@ func _shot_menu_to_intro() -> void:
 			win_menu, win_intro, area_menu, area_intro])
 	intro.queue_free()
 	await get_tree().process_frame
-
-
-## Tunas intro (--only=tunas): 4 tahap gambar (bila file ada) lalu placeholder.
-## Dicek: semua tahap satu skala, dasar tanah tiap tahap tepat di titik node
-## Sprout (tidak bergeser saat berganti), tahap 4 muat di SPROUT_BOX, tahap
-## berganti tepat waktu (tahap terakhir utuh di akhir voice over slide 5),
-## placeholder tumbuh ke ukuran kotaknya. Frame: ui_<tag>_intro_tunas_*.png.
-func _shot_sprout() -> void:
-	await _shot_sprout_case(false)
-	await _shot_sprout_case(true)
-
-
-func _shot_sprout_case(force_placeholder: bool) -> void:
-	var intro := (load("res://scenes/intro.tscn") as PackedScene).instantiate()
-	add_child(intro)
-	await _settle()
-	intro._finished = true  # hentikan alur otomatis
-	intro._text.visible = false
-	AudioManager.stop_voice()
-	if force_placeholder:
-		var none: Array[Dictionary] = []
-		intro.use_sprout_stages(none)
-	# Tunggu tween warna latar slide 1 (1,2 dtk) selesai, lalu pakai warna
-	# slide terakhir (saat tunas muncul).
-	await get_tree().create_timer(1.3).timeout
-	var last: Dictionary = intro.SLIDES[intro.SLIDES.size() - 1]
-	if intro._uses_art():
-		intro._bg.art_modulate = intro.bg_tint(last)
-	await _settle()
-	var sprout: Node2D = intro._sprout
-	var stages: Array = intro._sprout_stages
-	var mode := "placeholder" if stages.is_empty() else "gambar"
-	var where := "tunas " + mode
-	if not force_placeholder:
-		var on_disk := 0
-		for spec: Dictionary in intro.SPROUT_STAGES:
-			on_disk += 1 if ResourceLoader.exists(spec["path"]) else 0
-		if stages.size() != on_disk:
-			_ui_fail(where, "%d tahap dipasang, %d file ada" % [stages.size(), on_disk])
-	var origin := sprout.global_position
-	var voice_seconds := AudioManager.voice_length(StringName("intro_%d" % intro.SLIDES.size()))
-	var slide_seconds: float = intro.slide_duration(last, voice_seconds)
-	var finish: float = intro.sprout_finish_time(slide_seconds, voice_seconds)
-	intro._show_sprout(finish)
-
-	# Jadwal frame (dtk dari awal slide). Waktu dihitung dari delta game (sama
-	# dengan tween), bukan jam dinding: menyimpan PNG membuat frame tersendat.
-	var g: float = intro.SPROUT_GROW_TIME
-	var cf: float = intro.SPROUT_CROSSFADE
-	var plan: Array = [["1_awal", 0.1], ["1_tumbuh", 0.45], ["1_utuh", g + 0.05]]
-	for i in range(1, stages.size()):
-		var t: float = intro.sprout_stage_time(i, stages.size(), finish)
-		plan.append(["%d_crossfade" % (i + 1), t - cf * 0.5])
-		plan.append(["%d_utuh" % (i + 1), t + 0.05])
-	var elapsed := 0.0
-	for step in plan:
-		var at: float = step[1]
-		while elapsed < at:
-			elapsed += get_process_delta_time()
-			await get_tree().process_frame
-		await _shot("intro_tunas_%s_%s" % [mode, step[0]])
-		var alphas: Array[String] = []
-		for st: Sprite2D in stages:
-			alphas.append("%.2f" % st.modulate.a)
-		print("[screenshot_ui] %s %s (%.2f dtk): skala %.3f, alpha tunas %.2f, alpha tahap [%s]" % [
-			where, step[0], elapsed, sprout.scale.x, sprout.modulate.a, ", ".join(alphas)])
-		var frame: String = step[0]
-		if frame.ends_with("_utuh") and not stages.is_empty():
-			var idx := int(frame.get_slice("_", 0)) - 1
-			for j in stages.size():
-				var want := 1.0 if j == idx else 0.0
-				if absf((stages[j] as Sprite2D).modulate.a - want) > 0.02:
-					_ui_fail(where, "saat %s alpha tahap %d = %.2f, harusnya %.0f" % [
-						frame, j + 1, (stages[j] as Sprite2D).modulate.a, want])
-	if absf(sprout.scale.x - 1.0) > 0.001:
-		_ui_fail(where, "skala akhir %.3f, harusnya 1" % sprout.scale.x)
-	print("[screenshot_ui] %s: voice slide 5 %.2f dtk, slide %.2f dtk, tahap terakhir utuh di %.2f dtk" % [
-		where, voice_seconds, slide_seconds, finish])
-	if voice_seconds > 0.0 and absf(finish - voice_seconds) > 0.01:
-		_ui_fail(where, "tahap terakhir utuh di %.2f dtk, voice selesai %.2f dtk" % [finish, voice_seconds])
-
-	var box_size: Vector2 = intro.SPROUT_BOX
-	if stages.is_empty():
-		var base := _stem_base(intro)
-		if base.distance_to(origin) > 0.5:
-			_ui_fail(where, "pangkal batang %s, harusnya %s" % [base, origin])
-		var final_size := _placeholder_bounds(intro).size
-		print("[screenshot_ui] %s: pangkal %s, ukuran akhir %s" % [where, base, final_size])
-		if final_size.distance_to(box_size) > 2.0:
-			_ui_fail(where, "ukuran akhir placeholder %s, harusnya sekitar %s" % [final_size, box_size])
-	else:
-		var k: float = (stages[0] as Sprite2D).scale.x
-		for j in stages.size():
-			var st: Sprite2D = stages[j]
-			var base_px: Vector2 = st.get_meta(&"sprout_base")
-			var top_px: float = float(st.get_meta(&"sprout_top"))
-			var base := st.get_global_transform() * base_px
-			var top := st.get_global_transform() * Vector2(base_px.x, top_px)
-			var size := Vector2(st.texture.get_width(), st.texture.get_height()) * st.scale.x
-			print("[screenshot_ui] %s tahap %d: skala %.5f, dasar tanah %s, tinggi di atas dasar %.1f px, kanvas %s px" % [
-				where, j + 1, st.scale.x, base, base.y - top.y, size])
-			if absf(st.scale.x - k) > 0.00001:
-				_ui_fail(where, "skala tahap %d %.5f beda dengan tahap 1 %.5f" % [j + 1, st.scale.x, k])
-			if base.distance_to(origin) > 0.05:
-				_ui_fail(where, "dasar tanah tahap %d di %s, harusnya %s" % [j + 1, base, origin])
-			if base.y - top.y > box_size.y + 0.05:
-				_ui_fail(where, "tahap %d setinggi %.1f px, kotak %.0f" % [j + 1, base.y - top.y, box_size.y])
-			if j == stages.size() - 1:
-				var half := maxf(base_px.x, st.texture.get_width() - base_px.x) * k
-				var fits_h := absf(base.y - top.y - box_size.y) < 0.05
-				var fits_w := absf(half * 2.0 - box_size.x) < 0.05
-				if not (fits_h or fits_w) or half * 2.0 > box_size.x + 0.05:
-					_ui_fail(where, "tahap terakhir tidak pas di kotak %s (tinggi %.1f, lebar %.1f)" % [
-						box_size, base.y - top.y, half * 2.0])
-	intro.queue_free()
-	await get_tree().process_frame
-
-
-## Tengah bawah batang placeholder.
-func _stem_base(intro: Node) -> Vector2:
-	var stem := intro._sprout.get_node("Stem") as Control
-	return stem.get_global_transform() * Vector2(stem.size.x / 2.0, stem.size.y)
-
-
-## Kotak pembatas placeholder di layar (batang + dua daun yang diputar).
-func _placeholder_bounds(intro: Node) -> Rect2:
-	var box := Rect2()
-	var first := true
-	for part in ["Stem", "LeafL", "LeafR"]:
-		var b := _rotated_bounds(intro._sprout.get_node(part) as Control)
-		box = b if first else box.merge(b)
-		first = false
-	return box
 
 
 ## Tombol "Menu Utama" di peta: hover, konfirmasi Ya/Batal (pesan peta),

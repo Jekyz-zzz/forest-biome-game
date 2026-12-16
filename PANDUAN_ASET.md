@@ -423,36 +423,25 @@ konstanta `TOTAL_TRASH` di `scripts/minigame_trash.gd`.
 
 | Scene | Node yang bisa diedit |
 | --- | --- |
-| `intro.tscn` | `Background`, `Sprout` (titik pangkal tunas), `Sprout/Stem`, `Sprout/LeafL`, `Sprout/LeafR` (placeholder), `StoryText`, `SkipButton`. Lihat "Tunas intro" di bawah. |
+| `intro.tscn` | `Background` (ColorRect), `Video` (VideoStreamPlayer, `assets/video/intro.ogv`), `SkipButton`. Lihat "Video intro" di bawah. |
 | `quiz.tscn` | `Background` (TextureRect, `assets/ui/results/result_bg.png`). Isi layar dibuat lewat kode, lihat "Layar kuis" di bawah. |
 | `shop.tscn` | `Background` (TextureRect, `assets/ui/shop/shop_bg.png`), `Items/Bibit`, `Items/SuperPupuk`, `Items/Kompos` (barang kios; posisi, ukuran, gambar aman diubah, **jangan ubah `item_id`**). Lihat "Toko" di bawah. |
 | `results.tscn` | `Background` (tertutup latar `ResultBoard`), `ConfettiLeaf` (prototipe konfeti; diduplikasi saat menang). |
 
-### Tunas intro (`scripts/intro.gd`)
+### Video intro (`scripts/intro.gd`)
 
-Tunas muncul di slide terakhir ("Maukah kamu menjadi penjaga terakhirnya?...") dalam 4 tahap.
+Intro pembuka berupa **satu video** yang sudah memuat gambar, latar, musik, efek suara, dan voice over sekaligus.
 
 | | |
 | --- | --- |
-| File | `assets/sprites/intro/tunas_1.png` … `tunas_4.png` (1 paling kecil, 4 paling besar, masing-masing dengan gundukan tanah). Daftar file + titik dasar ada di `SPROUT_STAGES`. |
-| Sumber | **Gambar stok.** Sumber dan lisensinya **wajib** dicantumkan di halaman Kredit (`SettingsPopup.open_credits()`), link menyusul dari tim. |
-| Ukuran tampil | Satu skala untuk keempat tahap, dihitung dari tahap 4 supaya muat di kotak **64 x 52 px desain** (`SPROUT_BOX`, sama dengan placeholder). Beda besar-kecil antartahap = seperti gambar aslinya (tinggi di atas tanah 24 / 29 / 37 / 52 px). |
-| Perataan | Kanvas tiap file berbeda (dipotong manual). Tiap tahap diratakan lewat `"base"` = titik tengah-bawah gundukan tanah dalam piksel gambar itu; titik itu diletakkan di titik node `Sprout` (320, 170), jadi tanah tidak bergeser saat tahap berganti. `"top"` = baris teratas yang tidak transparan. PNG tidak diedit. |
-| Import | Mipmaps → Generate **menyala** di keempat file (gambar diperkecil ±17x). |
+| File | `assets/video/intro.ogv` (Ogg Theora + Vorbis, 1280x720, sekitar 42 dtk). |
+| Format | `VideoStreamPlayer` hanya membaca `.ogv` (Theora untuk gambar, Vorbis untuk suara); `.MOV`/`.MP4` tidak didukung. Konversi dengan ffmpeg: `-c:v libtheora -q:v 7 -pix_fmt yuv420p -c:a libvorbis -q:a 5`. |
+| Ganti video | Timpa `assets/video/intro.ogv` dengan nama sama, atau pilih stream lain di node `Video` (Inspector). Mengganti nama file harus ikut mengubah `stream` di `scenes/intro.tscn`. |
+| Suara | Audio video ikut diputar oleh node `Video` (bus `SFX`, volume lewat `volume_db` di Inspector). Tidak ada BGM/voice over terpisah: `SCENE_MUSIC` tidak punya entri `intro`, file `bgm_intro` dan `intro_1..5` tidak dipakai lagi. |
+| Lewati | Tombol `SkipButton` ("Lewati >") menghentikan video lalu pindah ke `scenes/map.tscn`; saat video selesai normal, sinyal `finished` juga pindah ke peta. Tanpa stream, langsung ke peta. |
+| Edit tampilan | Buka `scenes/intro.tscn`: `Background` (warna latar gelap sebelum/selama video), `Video` (`expand = true`, memenuhi layar), `SkipButton` (posisi, ukuran, teks, font size). |
 
-- Urutan: tahap 1 tumbuh dari skala 0,05 ke 1 dari dasar tanah (1,6 dtk, cubic ease-out, memudar
-  masuk 0,35 dtk), lalu berganti ke tahap 2, 3, 4 dengan crossfade 0,4 dtk (tahap baru memudar
-  masuk di atas tahap lama; tahap lama memudar keluar di paruh kedua). Pergantian dibagi rata
-  supaya **tahap 4 utuh tepat saat voice over slide itu selesai** (`intro_5`, 7,36 dtk; tanpa voice:
-  0,9 dtk sebelum slide habis). Konstanta `SPROUT_*` di `intro.gd`.
-- Cadangan: file yang tidak ada dilewati; tanpa satu file pun dipakai placeholder `Sprout/Stem`,
-  `LeafL`, `LeafR` (tumbuh dengan cara yang sama, pola seperti AudioManager).
-- **Mengganti file:** ukur ulang `"base"` dan `"top"` di `SPROUT_STAGES`. Cara ukur: buka PNG di
-  editor gambar, cari baris terbawah gundukan tanah (y) dan tengah kiri-kanan tanah (x); `"top"` =
-  baris piksel teratas yang tidak transparan. Keempat file sekarang transparan penuh, tanpa
-  bingkai atau garis tepi, tidak ada piksel di tepi kanvas.
-- Cek: `screenshot_ui --only=tunas` (frame `ui_<tag>_intro_tunas_gambar_*` per tahap dan
-  `_placeholder_*`; skala sama, dasar tanah diam, tahap 4 pas di kotak, waktu tahap 4 = akhir voice).
+Cek cepat: `godot --headless --path . --fixed-fps 60 --quit-after 120 res://scenes/intro.tscn` (harus tanpa error), atau `screenshot_ui --only=intro`.
 
 ### Layar hasil: kuis dan mini-game (komponen `scripts/result_board.gd`)
 
@@ -667,7 +656,9 @@ pendek `.wav`. Nama file huruf kecil + garis bawah.
 |---|---|---|
 | `assets/audio/music/` | `bgm_hujan`, `bgm_sabana`, `bgm_mangrove` | explore, mini-game api/sampah, hasil; kuis memakai musik yang sama −6 dB |
 | | `bgm_runner` | mini-game runner (loop) |
-| `assets/audio/voice/` | `intro_1` … `intro_5` | 5 slide intro (durasi slide ikut panjang voice) |
+| | `bgm_menu` | menu utama (loop) |
+| | `bgm_intro` | tidak dipakai (intro memakai audio di `assets/video/intro.ogv`) |
+| `assets/audio/voice/` | `intro_1` … `intro_5` | tidak dipakai (suara intro ada di `assets/video/intro.ogv`) |
 | | `petunjuk_awal` | awal explore, semua biome |
 | | `<biome>_<objek>` (key `"voice"` di `biome_data.gd`) | popup info objek: otomatis sekali per sesi, lalu lewat ikon suara |
 | | `<biome>_gerbang`, `<biome>_briefing` | popup gerbang, layar briefing |
@@ -693,8 +684,10 @@ pendek `.wav`. Nama file huruf kecil + garis bawah.
 - `bgm_sabana` mulai dan loop dari 29,3 dtk (`MUSIC_LOOP_START`, lewat `loop_offset`)
   karena awal lagunya penuh suara hewan; file-nya sudah dipotong berakhir di 260,35 dtk.
   Kalau file musik diganti, perbarui angka di `MUSIC_LOOP_START`.
-- Musik per scene diatur di `SCENE_MUSIC` (audio_manager.gd). Menu utama, intro,
-  peta, dan toko belum punya musik (menunggu `bgm_menu`, `bgm_map`).
+- Musik per scene diatur di `SCENE_MUSIC` (audio_manager.gd). Menu utama memakai
+  `bgm_menu`; intro sengaja tanpa entri karena musik, SFX, dan voice over menyatu di
+  video (`Video` memakai bus SFX); peta dan toko belum punya musik (menunggu `bgm_map`).
+  Scene tanpa entri menghentikan musik scene sebelumnya dengan fade.
 - Bus: **Music**, **SFX**, **Voice** (`default_bus_layout.tres`). Slider Musik di popup
   Pengaturan mengatur Music; slider Efek Suara mengatur SFX dan Voice. Volume 0-100
   diubah ke dB dengan kurva kuadrat (`AudioManager.volume_to_db`: 50% = -12 dB,
