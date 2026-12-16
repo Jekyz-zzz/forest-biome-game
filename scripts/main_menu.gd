@@ -2,8 +2,11 @@ extends Control
 ## Menu utama: latar hutan + papan penunjuk arah dengan tombol
 ## PLAY / SETTING / EXIT di sisi kanan.
 ##
-## Font tombol = font judul dari theme (Hey Comic, assets/ui_theme.tres).
-## Tombol diberi efek hover: membesar, menyala, dan bergoyang halus.
+## Label PLAY / SETTING / EXIT memakai gambar (anak node `Art` bertipe
+## TextureRect di tiap tombol, atur posisi/ukuran di scenes/main_menu.tscn).
+## Font theme (Hey Comic) tetap dipakai untuk teks FULLSCREEN versi web dan
+## fallback lain. Tombol diberi efek hover: membesar, menyala, dan bergoyang
+## halus.
 ## Ganti gambar latar lewat node "Background" di scenes/main_menu.tscn.
 ##
 ## Area desain 640x360 (16:9), sama dengan layar lain. Latar 2880x2048 (45:32)
@@ -87,6 +90,10 @@ func _ready() -> void:
 		_style_plank(_exit_button, _on_web_fullscreen)
 		_exit_button.text = WEB_FULLSCREEN_TEXT
 		_exit_button.add_theme_font_size_override("font_size", WEB_FULLSCREEN_FONT_SIZE)
+		# Di web, papan EXIT menampilkan teks FULLSCREEN (bukan gambar EXIT).
+		var exit_art := _exit_button.get_node_or_null("Art") as CanvasItem
+		if exit_art != null:
+			exit_art.visible = false
 	else:
 		_style_plank(_exit_button, _on_exit)
 	_style_credits(_credits_button)

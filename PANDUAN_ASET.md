@@ -87,17 +87,19 @@ keadaan akhir menu, dan input itu ditelan supaya tidak menekan tombol menu.
 | Yang ingin diubah | Caranya |
 | --- | --- |
 | Gambar latar | Timpa `assets/ui/main_menu_bg.png` (sekarang 2880x2048, rasio 45:32). Node `Background` (TextureRect, `stretch_mode` = keep aspect covered) diskalakan **cover** selebar layar 640: tingginya 455 px, digeser ke atas lewat `offset_top` = -65 (langit dipotong 65 px, rumput bawah 30 px; `offset_bottom` = 455 - 360 - 65 = 30,111). Gambar pengganti dengan rasio lain: hitung ulang kedua offset dan geser tombol papan. |
-| Tombol PLAY / SETTING / EXIT | Node `Planks/PlayButton`, `Planks/SettingButton`, `Planks/ExitButton` (y atas 129 / 190 / 253, sudah ikut geseran latar -65). Area tombol menutupi seluruh papan (ekor sampai ujung panah) dan `rotation` mengikuti kemiringan papan; `pivot_offset` = tengah badan papan. Posisi teks di tengah badan papan diatur lewat metadata `text_margin_left` / `text_margin_right` (Inspector → Metadata). |
-| Font tombol | Font judul dari theme (Hey Comic, lihat §9). Tidak ada path font di `scripts/main_menu.gd`. |
-| Ukuran font | Konstanta `PLANK_FONT_SIZE` (24) di `scripts/main_menu.gd`, seragam untuk ketiga papan; 24 dipilih agar SETTING muat di badan papan dengan margin. `CREDITS_FONT_SIZE` (24) untuk tombol KREDIT, `POPUP_TITLE_FONT_SIZE` (28) untuk judul popup. |
-| Warna teks | Konstanta `INK`, `INK_HOVER`, `INK_PRESSED`, `CREAM_OUTLINE`, `SHADOW` di `scripts/main_menu.gd`. |
+| Tombol PLAY / SETTING / EXIT | Node `Planks/PlayButton`, `Planks/SettingButton`, `Planks/ExitButton` (y atas 129 / 190 / 253, sudah ikut geseran latar -65). Area tombol menutupi seluruh papan (ekor sampai ujung panah) dan `rotation` mengikuti kemiringan papan; `pivot_offset` = tengah badan papan. Teks tombol dikosongkan (`text = ""`); labelnya memakai gambar di node anak `Art` (TextureRect, `expand_mode` ignore size, `stretch_mode` keep aspect centered, `texture_filter` linear). Atur posisi/ukuran gambar lewat offset `Art` di Inspector. `text_margin_left` / `text_margin_right` hanya dipakai untuk teks cadangan/versi web. |
+| Gambar tombol | `assets/ui/buttons/btn_menu_play.png` (169x88), `btn_menu_setting.png` (248x62), `btn_menu_exit.png` (161x77); PNG transparan, sudah termasuk bayangan. Timpa dengan nama sama, atau ganti `texture` di node `Art` tiap tombol. |
+| Versi web | Bila `GameState.is_web()`, papan EXIT menyembunyikan `Art` dan menampilkan teks `FULLSCREEN` (font theme, `WEB_FULLSCREEN_FONT_SIZE` = 22). |
+| Font tombol | Label papan memakai gambar `Art`; font judul theme (Hey Comic, lihat §9) tetap dipakai untuk teks `FULLSCREEN` versi web, KREDIT, dan popup. Tidak ada path font di `scripts/main_menu.gd`. |
+| Ukuran font | Ukuran gambar tombol diatur lewat offset node `Art` di `scenes/main_menu.tscn`. Konstanta `PLANK_FONT_SIZE` (24) dipakai untuk teks cadangan/`FULLSCREEN`, `CREDITS_FONT_SIZE` (24) untuk tombol KREDIT, `POPUP_TITLE_FONT_SIZE` (28) untuk judul popup. |
+| Warna teks | Warna gambar tombol ada di PNG `Art`; konstanta `INK`, `INK_HOVER`, `INK_PRESSED`, `CREAM_OUTLINE`, `SHADOW` di `scripts/main_menu.gd` dipakai untuk teks cadangan/`FULLSCREEN`. |
 | Efek hover | `_on_plank_hover()` di `scripts/main_menu.gd`: tombol membesar (1.08x), menyala, dan bergoyang halus. Efek tekan ada di `_on_plank_down/up`. |
 | Kredit | Tombol kecil `KREDIT` di kiri bawah (`CreditsButton`, y 317-347). Isi popup ada di `SettingsPopup.open_credits()` (`scripts/settings_popup.gd`), sama dengan tombol Kredit di popup Pengaturan. **Wajib ditambahkan:** sumber + lisensi gambar stok tunas intro (`tunas_1..4.png`), link menyusul dari tim. |
 
 Catatan:
 
-- Gambar latar sudah memuat judul **RIMBANA** dan papan kayu kosong, jadi teks
-  tombol ditulis langsung di atas papan memakai Hey Comic.
+- Gambar latar sudah memuat judul **RIMBANA** dan papan kayu kosong, jadi label
+  tombol (`Art`) ditempel di atas papan. Versi web menampilkan teks FULLSCREEN.
 - Area desain menu **640 x 360** (16:9), jendela **1440 x 810**, sama dengan semua layar
   lain. Ukuran jendela tidak lagi berganti saat pindah menu ↔ gameplay.
   (`GameState.apply_menu_window()` dipertahankan namanya, isinya sama dengan
