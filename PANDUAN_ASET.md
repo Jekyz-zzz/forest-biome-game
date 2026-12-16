@@ -37,10 +37,11 @@ di scene:
 
 ### Splash awal (`scenes/splash.tscn`)
 
-Tampil sebelum menu utama: latar hijau gelap dengan teks "Kebangkitan MV3" yang
-fade in, lalu "mempersembahkan" muncul di bawahnya, lalu keduanya fade out dan
-pindah ke `main_menu.tscn`. Scene ini didaftarkan sebagai `run/main_scene` di
-`project.godot`. Klik/tombol apa pun melewati splash dan langsung ke menu.
+Tampil sebelum menu utama: latar hitam dengan teks "Kebangkitan MV3" yang
+fade in sambil membesar halus, lalu "mempersembahkan" muncul di bawahnya dengan
+fade, lalu keduanya fade out dan pindah ke `main_menu.tscn`. Scene ini
+didaftarkan sebagai `run/main_scene` di `project.godot`. Klik/tombol apa pun
+melewati splash dan langsung ke menu.
 
 | Yang ingin diubah | Caranya |
 | --- | --- |
@@ -48,7 +49,8 @@ pindah ke `main_menu.tscn`. Scene ini didaftarkan sebagai `run/main_scene` di
 | Teks bawah | Node `Center/VBox/PresentLabel` → ubah `Text`. |
 | Font / ukuran / warna teks | Pilih label di Inspector (`Theme Overrides`). |
 | Warna latar | Node `Background` (ColorRect) → `Color`. |
-| Durasi | Pilih node root `Splash` → Inspector (`Fade In`, `Delay Before Present`, `Present Fade In`, `Hold`, `Fade Out`). |
+| Animasi | `scripts/splash.gd`: fade memakai `TRANS_SINE` + `EASE_IN_OUT`; teks atas juga membesar halus (`TRANS_CUBIC` + `EASE_OUT`) dari skala 0.96 ke 1 lewat node `Center`. |
+| Durasi | Pilih node root `Splash` → Inspector (`Fade In` 1,4; `Delay Before Present` 0,55; `Present Fade In` 1,1; `Hold` 1,8; `Fade Out` 1,3 dtk; total ±6,2 dtk). |
 
 ### Intro pembuka menu utama (`scripts/main_menu.gd`)
 
@@ -442,7 +444,7 @@ Intro pembuka berupa **satu video** yang sudah memuat gambar, latar, musik, efek
 | Ganti video | Timpa `assets/video/intro.ogv` dengan nama sama, atau pilih stream lain di node `Video` (Inspector). Mengganti nama file harus ikut mengubah `stream` di `scenes/intro.tscn`. |
 | Suara | Audio video ikut diputar oleh node `Video` (bus `SFX`, volume lewat `volume_db` di Inspector). Tidak ada BGM/voice over terpisah: `SCENE_MUSIC` tidak punya entri `intro`, file `bgm_intro` dan `intro_1..5` tidak dipakai lagi. |
 | Lewati | Tombol `SkipButton` ("Lewati >") menghentikan video lalu pindah ke `scenes/map.tscn`; saat video selesai normal, sinyal `finished` juga pindah ke peta. Tanpa stream, langsung ke peta. |
-| Subtitle | Node `StoryText` (Label; gaya, posisi, ukuran font di Inspector) dan daftar `SUBTITLES` di `scripts/intro.gd` (teks + `start`/`end` detik mengikuti voice over video; fade `SUBTITLE_FADE_IN`/`SUBTITLE_FADE_OUT`). Kalau video diganti, sesuaikan waktu subtitle. |
+| Subtitle | Node `StoryText` (Label; gaya, posisi, ukuran font di Inspector) dan daftar `SUBTITLES` di `scripts/intro.gd`: satu entri per kalimat (7 kalimat) berisi teks + `start`/`end` detik mengikuti jeda voice over video. Fade memakai `TRANS_SINE` + `EASE_IN_OUT` (`SUBTITLE_FADE_IN` 0,45 dtk, `SUBTITLE_FADE_OUT` 0,4 dtk). Pastikan `end` + fade out tidak melewati `start` kalimat berikutnya supaya teks tidak bertumpuk. Kalau video diganti, sesuaikan waktu subtitle. |
 | Edit tampilan | Buka `scenes/intro.tscn`: `Background` (warna latar gelap sebelum/selama video), `Video` (`expand = true`, memenuhi layar), `StoryText` (subtitle), `SkipButton` (posisi, ukuran, teks, font size). |
 
 Cek cepat: `godot --headless --path . --fixed-fps 60 --quit-after 120 res://scenes/intro.tscn` (harus tanpa error), atau `screenshot_ui --only=intro`.

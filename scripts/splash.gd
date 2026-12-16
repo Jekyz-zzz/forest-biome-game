@@ -1,19 +1,20 @@
 extends Control
-## Splash pembuka: "Kebangkitan MV3" fade in, lalu "mempersembahkan" muncul
-## di bawahnya, lalu fade out dan masuk ke menu utama.
+## Splash pembuka: "Kebangkitan MV3" fade in halus, lalu "mempersembahkan"
+## muncul di bawahnya, lalu keduanya fade out dan masuk ke menu utama.
 ##
 ## Teks, warna, font, dan ukuran bisa diedit langsung dari scene
 ## `scenes/splash.tscn` lewat Inspector.
 
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 
-## Durasi tiap bagian splash.
-@export var fade_in := 1.0
-@export var delay_before_present := 0.5
-@export var present_fade_in := 0.8
-@export var hold := 1.2
-@export var fade_out := 0.9
+## Durasi tiap bagian splash (detik). Total default sekitar 6,2 dtk.
+@export var fade_in := 1.4
+@export var delay_before_present := 0.55
+@export var present_fade_in := 1.1
+@export var hold := 1.8
+@export var fade_out := 1.3
 
+@onready var _center: CenterContainer = $Center
 @onready var _title: Label = $Center/VBox/TitleLabel
 @onready var _present: Label = $Center/VBox/PresentLabel
 
@@ -26,16 +27,27 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_title.modulate.a = 0.0
 	_present.modulate.a = 0.0
+	_center.scale = Vector2(0.96, 0.96)
 	_run()
 
 
 # ------------------------------------------------------------------- animasi
 
 func _run() -> void:
-	# "Kebangkitan MV3" fade in.
+	# Tunggu satu frame supaya ukuran layout sudah final, lalu jadikan titik
+	# tengah layar sebagai poros animasi skala.
+	await get_tree().process_frame
+	if _done:
+		return
+	_center.pivot_offset = _center.size * 0.5
+
+	# "Kebangkitan MV3" fade in + membesar halus.
 	var tw_title := create_tween()
+	tw_title.set_parallel(true)
 	tw_title.tween_property(_title, "modulate:a", 1.0, fade_in) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw_title.tween_property(_center, "scale", Vector2.ONE, fade_in) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_active_tween = tw_title
 	await tw_title.finished
 	if _done:
@@ -45,10 +57,10 @@ func _run() -> void:
 	if _done:
 		return
 
-	# "mempersembahkan" muncul di bawahnya.
+	# "mempersembahkan" muncul di bawahnya dengan fade halus.
 	var tw_present := create_tween()
 	tw_present.tween_property(_present, "modulate:a", 1.0, present_fade_in) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_active_tween = tw_present
 	await tw_present.finished
 	if _done:

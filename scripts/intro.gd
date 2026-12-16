@@ -10,36 +10,47 @@ extends Control
 
 const NEXT_SCENE := "res://scenes/map.tscn"
 
-## Subtitle tiap bagian cerita: teks + waktu mulai/selesai (detik dari awal
-## video). Waktunya mengikuti voice over di dalam video.
+## Subtitle per kalimat: teks + waktu mulai/selesai (detik dari awal video).
+## Waktunya mengikuti jeda voice over di dalam video. Fade out selesai
+## sebelum baris berikutnya mulai supaya teks tidak bertumpuk.
 const SUBTITLES := [
 	{
 		"text": "Dahulu, nusantara adalah zamrud yang bernapas.",
-		"start": 4.0,
-		"end": 8.0,
+		"start": 3.85,
+		"end": 7.95,
 	},
 	{
 		"text": "Rimba memeluk hujan, sabana menari di bawah senja, dan bakau menjaga pantai dengan akarnya yang setia.",
-		"start": 8.8,
-		"end": 16.4,
+		"start": 8.75,
+		"end": 16.25,
 	},
 	{
-		"text": "Namun waktu berjalan, dan tangan-tangan manusia menorehkan luka. Rimba menipis, api merayap, sampah menyesaki akar.",
-		"start": 17.2,
-		"end": 27.5,
+		"text": "Namun waktu berjalan, dan tangan-tangan manusia menorehkan luka.",
+		"start": 17.15,
+		"end": 22.25,
+	},
+	{
+		"text": "Rimba menipis, api merayap, sampah menyesaki akar.",
+		"start": 22.70,
+		"end": 27.40,
 	},
 	{
 		"text": "Napas bumi kian lirih.",
-		"start": 29.5,
-		"end": 32.0,
+		"start": 29.20,
+		"end": 32.15,
 	},
 	{
-		"text": "Maukah kamu menjadi penjaga terakhirnya? Selamatkan hutan, sebelum ia hanya tinggal kenangan.",
-		"start": 36.5,
-		"end": 41.8,
+		"text": "Maukah kamu menjadi penjaga terakhirnya?",
+		"start": 36.15,
+		"end": 38.40,
+	},
+	{
+		"text": "Selamatkan hutan, sebelum ia hanya tinggal kenangan.",
+		"start": 38.80,
+		"end": 41.80,
 	},
 ]
-const SUBTITLE_FADE_IN := 0.35
+const SUBTITLE_FADE_IN := 0.45
 const SUBTITLE_FADE_OUT := 0.4
 
 @onready var _video: VideoStreamPlayer = $Video
@@ -47,6 +58,7 @@ const SUBTITLE_FADE_OUT := 0.4
 @onready var _skip_button: Button = $SkipButton
 
 var _finished := false
+var _text_tween: Tween
 
 
 func _ready() -> void:
@@ -69,14 +81,25 @@ func _play_subtitles() -> void:
 		await _wait_until_video(float(line["start"]))
 		if _finished:
 			return
+		_stop_text_tween()
 		_text.text = line["text"]
-		var tw_in := create_tween()
-		tw_in.tween_property(_text, "modulate:a", 1.0, SUBTITLE_FADE_IN)
+		_text.modulate.a = 0.0
+		_text_tween = create_tween()
+		_text_tween.tween_property(_text, "modulate:a", 1.0, SUBTITLE_FADE_IN) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await _wait_until_video(float(line["end"]))
 		if _finished:
 			return
-		var tw_out := create_tween()
-		tw_out.tween_property(_text, "modulate:a", 0.0, SUBTITLE_FADE_OUT)
+		_stop_text_tween()
+		_text_tween = create_tween()
+		_text_tween.tween_property(_text, "modulate:a", 0.0, SUBTITLE_FADE_OUT) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _stop_text_tween() -> void:
+	if _text_tween != null and _text_tween.is_valid():
+		_text_tween.kill()
+	_text_tween = null
 
 
 func _wait_until_video(seconds: float) -> void:
@@ -99,4 +122,5 @@ func _finish() -> void:
 	if _finished:
 		return
 	_finished = true
+	_stop_text_tween()
 	GameState.change_scene(NEXT_SCENE)
